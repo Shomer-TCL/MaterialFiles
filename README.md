@@ -1,4 +1,11 @@
-# Material Files
+# Material Files (Shomer copy)
+
+> **Shomer copy.** Private copy of [zhanghai/MaterialFiles](https://github.com/zhanghai/MaterialFiles) (GPL-3.0) for the Shomer ROM (TCL Flip 2). Changes from upstream:
+>
+> - Removed Firebase Analytics, Firebase Crashlytics (incl. NDK) and the Google Play services check: the `//#ifdef NONFREE` blocks in `app/build.gradle`, `AppInitializers.kt` and `AboutFragment.kt` are gone, along with `app/src/main/java/me/zhanghai/android/files/nonfree/` and `app/google-services.json` (same as F-Droid's build recipe). The clean (F-Droid-style) build is now the only build.
+> - The About screen no longer shows the privacy-policy link. `PRIVACY.md` is upstream's and describes upstream's Google Play build, not this copy.
+>
+> Everything below is upstream's README.
 
 [本文中文版](README_zh-CN.md)
 
