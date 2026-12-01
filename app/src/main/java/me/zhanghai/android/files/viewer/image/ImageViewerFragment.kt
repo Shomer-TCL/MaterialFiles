@@ -7,7 +7,10 @@ package me.zhanghai.android.files.viewer.image
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.PointF
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -17,7 +20,9 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
+import androidx.core.view.isVisible
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import dev.chrisbanes.insetter.applySystemWindowInsetsToPadding
 import java8.nio.file.Path
@@ -25,10 +30,12 @@ import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.WriteWith
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.ImageViewerFragmentBinding
+import me.zhanghai.android.files.databinding.ImageViewerItemBinding
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.provider.common.delete
 import me.zhanghai.android.files.ui.DepthPageTransformer
 import me.zhanghai.android.files.util.ParcelableArgs
+import me.zhanghai.android.files.util.SoftKeyMenuHandler
 import me.zhanghai.android.files.util.ParcelableListParceler
 import me.zhanghai.android.files.util.ParcelableState
 import me.zhanghai.android.files.util.args
@@ -44,8 +51,11 @@ import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.withChooser
 import me.zhanghai.android.systemuihelper.SystemUiHelper
 import java.io.IOException
+import kotlin.math.max
+import kotlin.math.min
 
-class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
+class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
+    SoftKeyMenuHandler {
     private val args by args<Args>()
     private val argsPaths by lazy { args.intent.extraPathList }
 
@@ -92,6 +102,7 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
         systemUiHelper = SystemUiHelper(
             activity, SystemUiHelper.LEVEL_IMMERSIVE, SystemUiHelper.FLAG_IMMERSIVE_STICKY
         ) { visible: Boolean ->
+            isSystemUiVisible = visible
             binding.appBarLayout.animate()
                 .alpha(if (visible) 1f else 0f)
                 .translationY(if (visible) 0f else -binding.appBarLayout.bottom.toFloat())
@@ -208,6 +219,164 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
 
     private val currentPath: Path
         get() = paths[binding.viewPager.currentItem]
+
+    // Shomer: keypad support. # zooms in, * zooms out, the D-pad pans while zoomed in and
+    // otherwise left/right go to the previous/next image, OK shows or hides the toolbar.
+    private var isSystemUiVisible = true
+
+    override fun onSoftLeftKey(): Boolean {
+        if (isSystemUiVisible) {
+            return false
+        }
+        // Show the toolbar first so that the menu has something to drop down from.
+        systemUiHelper.show()
+        binding.toolbar.postDelayed({
+            if (isResumed) {
+                requireActivity().openOptionsMenu()
+            }
+        }, mediumAnimTime.toLong())
+        return true
+    }
+
+    fun onKeyEvent(event: KeyEvent): Boolean {
+        if (!this::adapter.isInitialized) {
+            return false
+        }
+        val isDown = event.action == KeyEvent.ACTION_DOWN
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_POUND, KeyEvent.KEYCODE_ZOOM_IN, KeyEvent.KEYCODE_PLUS -> {
+                if (isDown) {
+                    zoom(true)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_STAR, KeyEvent.KEYCODE_ZOOM_OUT, KeyEvent.KEYCODE_MINUS -> {
+                if (isDown) {
+                    zoom(false)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_6,
+            KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_8 -> {
+                val (dx, dy) = when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_4 -> -1 to 0
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_6 -> 1 to 0
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_2 -> 0 to -1
+                    else -> 0 to 1
+                }
+                if (isZoomedIn()) {
+                    if (isDown) {
+                        pan(dx, dy)
+                    }
+                    return true
+                }
+                if (dx != 0) {
+                    if (isDown && event.repeatCount == 0) {
+                        val viewPager = binding.viewPager
+                        val position = viewPager.currentItem + dx
+                        if (position in 0..<adapter.itemCount) {
+                            viewPager.setCurrentItem(position, true)
+                        }
+                    }
+                    return true
+                }
+                // Not zoomed in: up/down only move the focus in the toolbar when it is shown.
+                return !isSystemUiVisible
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (isSystemUiVisible) {
+                    // Let the focused toolbar button (if any) get the click.
+                    return false
+                }
+                if (isDown && event.repeatCount == 0) {
+                    systemUiHelper.toggle()
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    private val currentItemBinding: ImageViewerItemBinding?
+        get() {
+            val recyclerView = binding.viewPager.getChildAt(0) as? RecyclerView ?: return null
+            val holder = recyclerView.findViewHolderForAdapterPosition(
+                binding.viewPager.currentItem
+            ) as? ImageViewerAdapter.ViewHolder
+            return holder?.binding
+        }
+
+    private fun isZoomedIn(): Boolean {
+        val itemBinding = currentItemBinding ?: return false
+        val largeImage = itemBinding.largeImage
+        if (largeImage.isVisible) {
+            return largeImage.isReady && largeImage.scale > largeImage.minScale * 1.01f
+        }
+        val image = itemBinding.image
+        return image.isVisible && image.scale > image.minimumScale * 1.01f
+    }
+
+    private fun zoom(zoomIn: Boolean) {
+        val itemBinding = currentItemBinding ?: return
+        val factor = if (zoomIn) ZOOM_STEP else 1 / ZOOM_STEP
+        val largeImage = itemBinding.largeImage
+        if (largeImage.isVisible) {
+            if (!largeImage.isReady) {
+                return
+            }
+            largeImage.maxScale = max(largeImage.maxScale, largeImage.minScale * MAX_ZOOM)
+            val scale = (largeImage.scale * factor)
+                .coerceIn(largeImage.minScale, largeImage.maxScale)
+            val center = largeImage.center ?: return
+            largeImage.animateScaleAndCenter(scale, center)
+                ?.withDuration(ZOOM_ANIMATION_DURATION)
+                ?.start()
+            return
+        }
+        val image = itemBinding.image
+        if (!image.isVisible) {
+            return
+        }
+        val minimumScale = image.minimumScale
+        if (image.maximumScale < minimumScale * MAX_ZOOM) {
+            image.setScaleLevels(minimumScale, image.mediumScale, minimumScale * MAX_ZOOM)
+        }
+        val scale = (image.scale * factor).coerceIn(minimumScale, image.maximumScale)
+        image.setScale(scale, image.width / 2f, image.height / 2f, true)
+    }
+
+    private fun pan(dx: Int, dy: Int) {
+        val itemBinding = currentItemBinding ?: return
+        val largeImage = itemBinding.largeImage
+        if (largeImage.isVisible) {
+            val center = largeImage.center ?: return
+            val scale = largeImage.scale
+            val stepX = largeImage.width * PAN_STEP / scale
+            val stepY = largeImage.height * PAN_STEP / scale
+            val newCenter = PointF(center.x + dx * stepX, center.y + dy * stepY)
+            largeImage.animateCenter(newCenter)
+                ?.withDuration(PAN_ANIMATION_DURATION)
+                ?.start()
+            return
+        }
+        val image = itemBinding.image
+        val matrix = Matrix()
+        image.getSuppMatrix(matrix)
+        // Moving the view onto the right part of the image moves the image to the left.
+        matrix.postTranslate(
+            -dx * image.width * PAN_STEP, -dy * image.height * PAN_STEP
+        )
+        image.setDisplayMatrix(matrix)
+    }
+
+    companion object {
+        private const val ZOOM_STEP = 1.5f
+        private const val MAX_ZOOM = 8f
+        private const val PAN_STEP = 0.25f
+        private const val ZOOM_ANIMATION_DURATION = 200L
+        private const val PAN_ANIMATION_DURATION = 150L
+    }
 
     @Parcelize
     class Args(val intent: Intent, val position: Int) : ParcelableArgs
