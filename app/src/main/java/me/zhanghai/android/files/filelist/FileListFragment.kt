@@ -48,7 +48,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import com.leinardi.android.speeddial.SpeedDialView
 import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlin.math.roundToInt
@@ -63,7 +62,6 @@ import me.zhanghai.android.files.databinding.FileListFragmentBinding
 import me.zhanghai.android.files.databinding.FileListFragmentBottomBarIncludeBinding
 import me.zhanghai.android.files.databinding.FileListFragmentContentIncludeBinding
 import me.zhanghai.android.files.databinding.FileListFragmentIncludeBinding
-import me.zhanghai.android.files.databinding.FileListFragmentSpeedDialIncludeBinding
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.asMimeTypeOrNull
@@ -93,7 +91,6 @@ import me.zhanghai.android.files.ui.PersistentBarLayout
 import me.zhanghai.android.files.ui.PersistentBarLayoutToolbarActionMode
 import me.zhanghai.android.files.ui.PersistentDrawerLayout
 import me.zhanghai.android.files.ui.ScrollingViewOnApplyWindowInsetsListener
-import me.zhanghai.android.files.ui.SpeedDialViewOnBackPressedCallback
 import me.zhanghai.android.files.ui.ThemedFastScroller
 import me.zhanghai.android.files.ui.ToolbarActionMode
 import me.zhanghai.android.files.util.DebouncedRunnable
@@ -123,6 +120,9 @@ import me.zhanghai.android.files.util.isOrientationLandscape
 import me.zhanghai.android.files.util.putArgs
 import me.zhanghai.android.files.util.setOnEditorConfirmActionListener
 import me.zhanghai.android.files.util.showToast
+import me.zhanghai.android.files.util.SoftKeyMenuHandler
+import me.zhanghai.android.files.util.isKeypadDevice
+import me.zhanghai.android.files.util.moveAllItemsToOverflow
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.supportsExternalStorageManager
 import me.zhanghai.android.files.util.takeIfNotEmpty
@@ -140,7 +140,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     ShowRequestNotificationPermissionRationaleDialogFragment.Listener,
     ShowRequestNotificationPermissionInSettingsRationaleDialogFragment.Listener,
     ShowRequestStoragePermissionRationaleDialogFragment.Listener,
-    ShowRequestStoragePermissionInSettingsRationaleDialogFragment.Listener {
+    ShowRequestStoragePermissionInSettingsRationaleDialogFragment.Listener, SoftKeyMenuHandler {
     private val requestAllFilesAccessLauncher = registerForActivityResult(
         RequestAllFilesAccessContract(), this::onRequestAllFilesAccessResult
     )
@@ -247,17 +247,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.recyclerView.setOnApplyWindowInsetsListener(
             ScrollingViewOnApplyWindowInsetsListener(binding.recyclerView, fastScroller)
         )
-        binding.speedDialView.inflate(R.menu.file_list_speed_dial)
-        binding.speedDialView.setOnActionSelectedListener {
-            when (it.id) {
-                R.id.action_create_file -> showCreateFileDialog()
-                R.id.action_create_directory -> showCreateDirectoryDialog()
-            }
-            // Returning false causes the speed dial to close without animation.
-            //return false
-            binding.speedDialView.close()
-            true
-        }
 
         val viewLifecycleOwner = viewLifecycleOwner
         addOnBackPressedCallback(
@@ -273,7 +262,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 }
         )
         addOnBackPressedCallback(overlayActionMode.onBackPressedCallback)
-        addOnBackPressedCallback(SpeedDialViewOnBackPressedCallback(binding.speedDialView))
         binding.drawerLayout?.let {
             addOnBackPressedCallback(DrawerLayoutOnBackPressedCallback(it))
         }
@@ -440,6 +428,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateViewSortMenuItems()
         updateSelectAllMenuItem()
         updateShowHiddenFilesMenuItem()
+        updateKeypadMenuItems()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -495,6 +484,39 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 viewModel.isViewSortPathSpecific = !menuBinding.viewSortPathSpecificItem.isChecked
                 true
             }
+            R.id.action_keypad_file_actions -> {
+                keypadFocusedHolder?.let {
+                    if (it.menuButton.isEnabled) {
+                        it.popupMenu.show()
+                    }
+                }
+                true
+            }
+            R.id.action_keypad_select -> {
+                keypadFocusedFile?.let { adapter.toggleFileSelection(it) }
+                true
+            }
+            R.id.action_keypad_bottom_action -> {
+                bottomActionMode.menu.findItem(keypadBottomActionItemId)
+                    ?.let { onBottomActionModeMenuItemClicked(it) }
+                true
+            }
+            R.id.action_keypad_bottom_cancel -> {
+                onBottomToolbarNavigationIconClicked()
+                true
+            }
+            R.id.action_keypad_open_drawer -> {
+                binding.drawerLayout?.openDrawer(GravityCompat.START)
+                true
+            }
+            R.id.action_create_directory -> {
+                showCreateDirectoryDialog()
+                true
+            }
+            R.id.action_create_file -> {
+                showCreateFileDialog()
+                true
+            }
             R.id.action_new_task -> {
                 newTask()
                 true
@@ -541,6 +563,80 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    // Shomer: keypad support.
+    private var keypadFocusedHolder: FileListAdapter.ViewHolder? = null
+    private var keypadFocusedFile: FileItem? = null
+    private var keypadBottomActionItemId = 0
+
+    override fun onSoftLeftKey(): Boolean {
+        val drawerLayout = binding.drawerLayout
+        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            // In the drawer the left soft key does what a long press does (edit the item).
+            val navigationView = requireView().findViewById<View>(R.id.navigationFragment)
+            val focusedView = navigationView.findFocus()
+            if (focusedView != null && focusedView.isLongClickable) {
+                focusedView.performLongClick()
+            }
+            return true
+        }
+        if (overlayActionMode.isActive) {
+            binding.overlayToolbar.showOverflowMenu()
+            return true
+        }
+        updateKeypadMenuItems()
+        return false
+    }
+
+    private fun updateKeypadMenuItems() {
+        if (!this::menuBinding.isInitialized) {
+            return
+        }
+        val menu = menuBinding.menu
+        val isKeypad = requireContext().isKeypadDevice
+        val recyclerView = binding.recyclerView
+        val holder = if (isKeypad) {
+            recyclerView.focusedChild?.let { recyclerView.findContainingViewHolder(it) }
+                as? FileListAdapter.ViewHolder
+        } else {
+            null
+        }
+        val position = holder?.bindingAdapterPosition ?: RecyclerView.NO_POSITION
+        val file = if (position != RecyclerView.NO_POSITION && position < adapter.itemCount) {
+            adapter.getItem(position)
+        } else {
+            null
+        }
+        keypadFocusedHolder = if (file != null) holder else null
+        keypadFocusedFile = file
+        val hasSelection = viewModel.selectedFiles.isNotEmpty()
+        menu.findItem(R.id.action_keypad_file_actions).isVisible =
+            file != null && !hasSelection && holder!!.menuButton.isEnabled
+        menu.findItem(R.id.action_keypad_select).isVisible = file != null && !hasSelection
+        val bottomActive = isKeypad && bottomActionMode.isActive
+        var bottomItem: MenuItem? = null
+        if (bottomActive) {
+            val bottomMenu = bottomActionMode.menu
+            for (index in 0..<bottomMenu.size()) {
+                val item = bottomMenu.getItem(index)
+                if (item.isVisible) {
+                    bottomItem = item
+                    break
+                }
+            }
+        }
+        keypadBottomActionItemId = bottomItem?.itemId ?: 0
+        menu.findItem(R.id.action_keypad_bottom_action).apply {
+            isVisible = bottomItem != null
+            if (bottomItem != null) {
+                title = bottomItem.title
+                isEnabled = bottomItem.isEnabled
+            }
+        }
+        menu.findItem(R.id.action_keypad_bottom_cancel).isVisible = bottomActive
+        menu.findItem(R.id.action_keypad_open_drawer).isVisible =
+            isKeypad && binding.drawerLayout != null
     }
 
     fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
@@ -893,6 +989,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menu.findItem(R.id.action_extract).isVisible = areAllFilesArchiveFiles
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
+        }
+        if (requireContext().isKeypadDevice) {
+            overlayActionMode.menu.moveAllItemsToOverflow()
         }
         if (!overlayActionMode.isActive) {
             binding.appBarLayout.setExpanded(true)
@@ -1643,8 +1742,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val recyclerView: RecyclerView,
         val bottomBarLayout: ViewGroup,
         val bottomToolbar: Toolbar,
-        val bottomCreateFileNameEdit: EditText,
-        val speedDialView: SpeedDialView
+        val bottomCreateFileNameEdit: EditText
     ) {
         companion object {
             fun inflate(
@@ -1658,7 +1756,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 val appBarBinding = FileListFragmentAppBarIncludeBinding.bind(bindingRoot)
                 val contentBinding = FileListFragmentContentIncludeBinding.bind(bindingRoot)
                 val bottomBarBinding = FileListFragmentBottomBarIncludeBinding.bind(bindingRoot)
-                val speedDialBinding = FileListFragmentSpeedDialIncludeBinding.bind(bindingRoot)
                 return Binding(
                     bindingRoot, includeBinding.drawerLayout, includeBinding.persistentDrawerLayout,
                     includeBinding.persistentBarLayout, appBarBinding.appBarLayout,
@@ -1667,7 +1764,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     contentBinding.progress, contentBinding.errorText, contentBinding.emptyView,
                     contentBinding.swipeRefreshLayout, contentBinding.recyclerView,
                     bottomBarBinding.bottomBarLayout, bottomBarBinding.bottomToolbar,
-                    bottomBarBinding.bottomCreateFileNameEdit, speedDialBinding.speedDialView
+                    bottomBarBinding.bottomCreateFileNameEdit
                 )
             }
         }

@@ -11,6 +11,42 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="AlwaysShowAction">
 
+    <!-- Shomer: keypad-only items, shown by the left soft key. -->
+    <item
+        android:id="@+id/action_keypad_file_actions"
+        android:orderInCategory="10"
+        android:title="@string/shomer_keypad_file_actions"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_keypad_select"
+        android:orderInCategory="10"
+        android:title="@string/select"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_keypad_bottom_action"
+        android:orderInCategory="10"
+        android:title="@string/paste"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_keypad_bottom_cancel"
+        android:orderInCategory="10"
+        android:title="@android:string/cancel"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_keypad_open_drawer"
+        android:orderInCategory="10"
+        android:title="@string/shomer_keypad_open_drawer"
+        android:visible="false"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/action_search"
         android:icon="@drawable/search_icon_control_normal_24dp"
@@ -66,6 +102,18 @@
                 android:title="@string/file_list_action_view_sort_path_specific" />
         </menu>
     </item>
+
+    <item
+        android:id="@+id/action_create_directory"
+        android:orderInCategory="100"
+        android:title="@string/file_list_action_create_directory"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_create_file"
+        android:orderInCategory="100"
+        android:title="@string/file_list_action_create_file"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_new_task"

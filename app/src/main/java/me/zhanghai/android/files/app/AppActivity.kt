@@ -6,10 +6,16 @@
 package me.zhanghai.android.files.app
 
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.Menu
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.night.NightModeHelper
+import me.zhanghai.android.files.util.SoftKeyMenuHandler
+import me.zhanghai.android.files.util.isKeypadDevice
+import me.zhanghai.android.files.util.moveAllItemsToOverflow
 
 abstract class AppActivity : AppCompatActivity() {
     private var isDelegateCreated = false
@@ -35,5 +41,46 @@ abstract class AppActivity : AppCompatActivity() {
             finish()
         }
         return true
+    }
+
+    // Shomer: soft keys. Left soft key (and the menu key) opens the menu, right soft key goes
+    // back (which also closes selection mode, the drawer, search, etc.).
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU -> {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    onSoftLeftKey()
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_SOFT_RIGHT -> {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    onSoftRightKey()
+                }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    protected open fun onSoftLeftKey() {
+        for (fragment in supportFragmentManager.fragments) {
+            if (fragment is SoftKeyMenuHandler && fragment.isResumed && fragment.onSoftLeftKey()) {
+                return
+            }
+        }
+        openOptionsMenu()
+    }
+
+    protected open fun onSoftRightKey() {
+        onBackPressedDispatcher.onBackPressed()
+    }
+
+    override fun onPreparePanel(featureId: Int, view: View?, menu: Menu): Boolean {
+        val result = super.onPreparePanel(featureId, view, menu)
+        if (isKeypadDevice) {
+            menu.moveAllItemsToOverflow()
+        }
+        return result
     }
 }

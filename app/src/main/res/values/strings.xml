@@ -807,4 +807,6 @@
     <string name="shortcut_downloads_title" translatable="false">@string/navigation_standard_directory_downloads</string>
     <string name="shortcut_ftp_server_title" translatable="false">@string/ftp_server_title</string>
     <string name="shomer_package_install_disabled">Installing apps is turned off in this copy.</string>
+    <string name="shomer_keypad_file_actions">File actions</string>
+    <string name="shomer_keypad_open_drawer">Open drawer</string>
 </resources>

@@ -707,4 +707,6 @@
     <string name="about_author_github_title">לעקוב ב-GitHub</string>
     <string name="about_author_twitter_title">לעקוב בטוויטר</string>
     <string name="shomer_package_install_disabled">התקנת אפליקציות כבויה בגרסה זו.</string>
+    <string name="shomer_keypad_file_actions">פעולות לקובץ</string>
+    <string name="shomer_keypad_open_drawer">פתיחת המגירה</string>
 </resources>

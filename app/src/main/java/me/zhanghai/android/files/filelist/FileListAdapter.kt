@@ -121,6 +121,11 @@ class FileListAdapter(
         listener.selectFile(file, !selected)
     }
 
+    // Shomer: lets the keypad menu select the focused file (same as a long press).
+    fun toggleFileSelection(file: FileItem) {
+        selectFile(file)
+    }
+
     fun selectAllFiles() {
         val files = fileItemSetOf()
         for (index in 0..<itemCount) {
