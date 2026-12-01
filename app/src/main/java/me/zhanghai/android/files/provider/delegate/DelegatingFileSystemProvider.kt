@@ -3,7 +3,7 @@
  * All Rights Reserved.
  */
 
-package me.zhanghai.android.files.provider.root
+package me.zhanghai.android.files.provider.delegate
 
 import java8.nio.channels.FileChannel
 import java8.nio.channels.SeekableByteChannel
@@ -27,12 +27,10 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
 
-abstract class RootableFileSystemProvider(
-    localProviderCreator: (FileSystemProvider) -> FileSystemProvider,
-    rootProviderCreator: (FileSystemProvider) -> FileSystemProvider
+abstract class DelegatingFileSystemProvider(
+    localProviderCreator: (FileSystemProvider) -> FileSystemProvider
 ) : FileSystemProvider(), PathObservableProvider, Searchable {
     protected open val localProvider: FileSystemProvider = localProviderCreator(this)
-    protected open val rootProvider: FileSystemProvider = rootProviderCreator(this)
 
     override fun getScheme(): String = localProvider.scheme
 
@@ -46,78 +44,78 @@ abstract class RootableFileSystemProvider(
 
     @Throws(IOException::class)
     override fun newInputStream(path: Path, vararg options: OpenOption): InputStream =
-        callRootable(path) { newInputStream(path, *options) }
+        callLocal(path) { newInputStream(path, *options) }
 
     @Throws(IOException::class)
     override fun newOutputStream(path: Path, vararg options: OpenOption): OutputStream =
-        callRootable(path) { newOutputStream(path, *options) }
+        callLocal(path) { newOutputStream(path, *options) }
 
     @Throws(IOException::class)
     override fun newFileChannel(
         path: Path,
         options: Set<OpenOption>,
         vararg attributes: FileAttribute<*>
-    ): FileChannel = callRootable(path) { newFileChannel(path, options, *attributes) }
+    ): FileChannel = callLocal(path) { newFileChannel(path, options, *attributes) }
 
     @Throws(IOException::class)
     override fun newByteChannel(
         path: Path,
         options: Set<OpenOption>,
         vararg attributes: FileAttribute<*>
-    ): SeekableByteChannel = callRootable(path) { newByteChannel(path, options, *attributes) }
+    ): SeekableByteChannel = callLocal(path) { newByteChannel(path, options, *attributes) }
 
     @Throws(IOException::class)
     override fun newDirectoryStream(
         directory: Path,
         filter: DirectoryStream.Filter<in Path>
-    ): DirectoryStream<Path> = callRootable(directory) { newDirectoryStream(directory, filter) }
+    ): DirectoryStream<Path> = callLocal(directory) { newDirectoryStream(directory, filter) }
 
     @Throws(IOException::class)
     override fun createDirectory(directory: Path, vararg attributes: FileAttribute<*>) {
-        callRootable(directory) { createDirectory(directory, *attributes) }
+        callLocal(directory) { createDirectory(directory, *attributes) }
     }
 
     @Throws(IOException::class)
     override fun createSymbolicLink(link: Path, target: Path, vararg attributes: FileAttribute<*>) {
-        callRootable(link, target) { createSymbolicLink(link, target, *attributes) }
+        callLocal(link, target) { createSymbolicLink(link, target, *attributes) }
     }
 
     @Throws(IOException::class)
     override fun createLink(link: Path, existing: Path) {
-        callRootable(link, existing) {createLink(link, existing) }
+        callLocal(link, existing) {createLink(link, existing) }
     }
 
     @Throws(IOException::class)
     override fun delete(path: Path) {
-        callRootable(path) { delete(path) }
+        callLocal(path) { delete(path) }
     }
 
     @Throws(IOException::class)
-    override fun readSymbolicLink(link: Path): Path = callRootable(link) { readSymbolicLink(link) }
+    override fun readSymbolicLink(link: Path): Path = callLocal(link) { readSymbolicLink(link) }
 
     @Throws(IOException::class)
     override fun copy(source: Path, target: Path, vararg options: CopyOption) {
-        callRootable(source, target) { copy(source, target, *options) }
+        callLocal(source, target) { copy(source, target, *options) }
     }
 
     @Throws(IOException::class)
     override fun move(source: Path, target: Path, vararg options: CopyOption) {
-        callRootable(source, target) { move(source, target, *options) }
+        callLocal(source, target) { move(source, target, *options) }
     }
 
     @Throws(IOException::class)
     override fun isSameFile(path: Path, path2: Path): Boolean =
-        callRootable(path, path2, true) { isSameFile(path, path2) }
+        callLocal(path, path2, true) { isSameFile(path, path2) }
 
     @Throws(IOException::class)
-    override fun isHidden(path: Path): Boolean = callRootable(path, true) { isHidden(path) }
+    override fun isHidden(path: Path): Boolean = callLocal(path, true) { isHidden(path) }
 
     @Throws(IOException::class)
     override fun getFileStore(path: Path): FileStore = localProvider.getFileStore(path)
 
     @Throws(IOException::class)
     override fun checkAccess(path: Path, vararg modes: AccessMode) {
-        callRootable(path) {checkAccess(path, *modes) }
+        callLocal(path) {checkAccess(path, *modes) }
     }
 
     override fun <V : FileAttributeView> getFileAttributeView(
@@ -131,14 +129,14 @@ abstract class RootableFileSystemProvider(
         path: Path,
         type: Class<A>,
         vararg options: LinkOption
-    ): A = callRootable(path, true) { readAttributes(path, type, *options) }
+    ): A = callLocal(path, true) { readAttributes(path, type, *options) }
 
     @Throws(IOException::class)
     override fun readAttributes(
         path: Path,
         attributes: String,
         vararg options: LinkOption
-    ): Map<String, Any> = callRootable(path, true) { readAttributes(path, attributes, *options) }
+    ): Map<String, Any> = callLocal(path, true) { readAttributes(path, attributes, *options) }
 
     @Throws(IOException::class)
     override fun setAttribute(
@@ -147,7 +145,7 @@ abstract class RootableFileSystemProvider(
         value: Any,
         vararg options: LinkOption
     ) {
-        callRootable(path, true) { setAttribute(path, attribute, value, *options) }
+        callLocal(path, true) { setAttribute(path, attribute, value, *options) }
     }
 
     @Throws(IOException::class)
@@ -155,11 +153,11 @@ abstract class RootableFileSystemProvider(
         if (localProvider !is PathObservableProvider) {
             throw UnsupportedOperationException()
         }
-        return callRootable(path) {
+        return callLocal(path) {
             // observe() may or may not be able to detect denied access, and that is expensive on
             // Linux (having to create the WatchService first before registering a WatchKey). So we
             // check the access beforehand.
-            if (this == localProvider) {
+            run {
                 val attributes = try {
                     readAttributes(path, BasicFileAttributes::class.java)
                 } catch (ignored: IOException) {
@@ -182,23 +180,25 @@ abstract class RootableFileSystemProvider(
         intervalMillis: Long,
         listener: (List<Path>) -> Unit
     ) {
-        callRootable(directory) {
+        callLocal(directory) {
             (this as Searchable).search(directory, query, intervalMillis, listener)
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     @Throws(IOException::class)
-    private fun <R> callRootable(
+    private fun <R> callLocal(
         path: Path,
         isAttributeAccess: Boolean = false,
         block: FileSystemProvider.() -> R
-    ): R = callRootable(path, isAttributeAccess, localProvider, rootProvider, block)
+    ): R = localProvider.block()
 
+    @Suppress("UNUSED_PARAMETER")
     @Throws(IOException::class)
-    private fun <R> callRootable(
+    private fun <R> callLocal(
         path1: Path,
         path2: Path,
         isAttributeAccess: Boolean = false,
         block: FileSystemProvider.() -> R
-    ): R = callRootable(path1, path2, isAttributeAccess, localProvider, rootProvider, block)
+    ): R = localProvider.block()
 }

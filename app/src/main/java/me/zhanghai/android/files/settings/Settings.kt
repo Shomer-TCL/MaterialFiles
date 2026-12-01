@@ -17,8 +17,6 @@ import me.zhanghai.android.files.filelist.FileViewType
 import me.zhanghai.android.files.filelist.OpenApkDefaultAction
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.StandardDirectorySettings
-import me.zhanghai.android.files.provider.root.RootStrategy
-import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.PrimaryStorageVolume
 import me.zhanghai.android.files.storage.Storage
 import me.zhanghai.android.files.theme.custom.ThemeColor
@@ -29,7 +27,8 @@ object Settings {
     val STORAGES: SettingLiveData<List<Storage>> =
         ParcelValueSettingLiveData(
             R.string.pref_key_storages,
-            listOf(FileSystemRoot(null, true), PrimaryStorageVolume(null, true))
+            // Shomer: no "Root" (/) entry in the drawer by default.
+            listOf(PrimaryStorageVolume(null, true))
         )
 
     val FILE_LIST_DEFAULT_DIRECTORY: SettingLiveData<Path> =
@@ -150,12 +149,6 @@ object Settings {
                     )
                 )
             )
-        )
-
-    val ROOT_STRATEGY: SettingLiveData<RootStrategy> =
-        EnumSettingLiveData(
-            R.string.pref_key_root_strategy, R.string.pref_default_value_root_strategy,
-            RootStrategy::class.java
         )
 
     val ARCHIVE_FILE_NAME_ENCODING: SettingLiveData<String> =

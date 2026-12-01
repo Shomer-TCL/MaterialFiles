@@ -3,7 +3,7 @@
  * All Rights Reserved.
  */
 
-package me.zhanghai.android.files.provider.root
+package me.zhanghai.android.files.provider.delegate
 
 import android.os.Parcelable
 import java8.nio.file.Path
@@ -11,12 +11,10 @@ import java8.nio.file.attribute.FileAttributeView
 import me.zhanghai.android.files.provider.common.PosixFileStore
 import java.io.IOException
 
-abstract class RootablePosixFileStore(
+abstract class DelegatingPosixFileStore(
     private val path: Path,
-    private val localFileStore: PosixFileStore,
-    rootFileStoreCreator: (PosixFileStore) -> RootPosixFileStore
+    private val localFileStore: PosixFileStore
 ) : PosixFileStore(), Parcelable {
-    private val rootFileStore: RootPosixFileStore = rootFileStoreCreator(this)
 
     @Throws(IOException::class)
     override fun refresh() {
@@ -31,22 +29,17 @@ abstract class RootablePosixFileStore(
 
     @Throws(IOException::class)
     override fun setReadOnly(readOnly: Boolean) {
-        callRootable(path) {
-            isReadOnly = readOnly
-            if (this == rootFileStore) {
-                localFileStore.refresh()
-            }
-        }
+        localFileStore.isReadOnly = readOnly
     }
 
     @Throws(IOException::class)
-    override fun getTotalSpace(): Long = callRootable(path) { totalSpace }
+    override fun getTotalSpace(): Long = callLocal(path) { totalSpace }
 
     @Throws(IOException::class)
-    override fun getUsableSpace(): Long = callRootable(path) { usableSpace }
+    override fun getUsableSpace(): Long = callLocal(path) { usableSpace }
 
     @Throws(IOException::class)
-    override fun getUnallocatedSpace(): Long = callRootable(path) { unallocatedSpace }
+    override fun getUnallocatedSpace(): Long = callLocal(path) { unallocatedSpace }
 
     override fun supportsFileAttributeView(type: Class<out FileAttributeView>): Boolean =
         localFileStore.supportsFileAttributeView(type)
@@ -54,7 +47,8 @@ abstract class RootablePosixFileStore(
     override fun supportsFileAttributeView(name: String): Boolean =
         localFileStore.supportsFileAttributeView(name)
 
+    @Suppress("UNUSED_PARAMETER")
     @Throws(IOException::class)
-    private fun <R> callRootable(path: Path, block: PosixFileStore.() -> R): R =
-        callRootable(path, true, localFileStore, rootFileStore, block)
+    private fun <R> callLocal(path: Path, block: PosixFileStore.() -> R): R =
+        localFileStore.block()
 }

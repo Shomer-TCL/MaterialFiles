@@ -3,7 +3,7 @@
  * All Rights Reserved.
  */
 
-package me.zhanghai.android.files.provider.root
+package me.zhanghai.android.files.provider.delegate
 
 import android.os.Parcelable
 import java8.nio.file.FileStore
@@ -15,23 +15,16 @@ import java8.nio.file.attribute.UserPrincipalLookupService
 import java8.nio.file.spi.FileSystemProvider
 import java.io.IOException
 
-abstract class RootableFileSystem(
-    localFileSystemCreator: (FileSystem) -> FileSystem,
-    rootFileSystemCreator: (FileSystem) -> RootFileSystem
+abstract class DelegatingFileSystem(
+    localFileSystemCreator: (FileSystem) -> FileSystem
 ) : FileSystem(), Parcelable {
     protected open val localFileSystem: FileSystem = localFileSystemCreator(this)
-    protected open val rootFileSystem: RootFileSystem = rootFileSystemCreator(this)
 
     override fun provider(): FileSystemProvider = localFileSystem.provider()
 
     @Throws(IOException::class)
     override fun close() {
-        val wasOpen = localFileSystem.isOpen
         localFileSystem.close()
-        // TODO: No need for this check?
-        if (wasOpen) {
-            rootFileSystem.close()
-        }
     }
 
     override fun isOpen(): Boolean = localFileSystem.isOpen
@@ -68,7 +61,7 @@ abstract class RootableFileSystem(
         if (javaClass != other?.javaClass) {
             return false
         }
-        other as RootableFileSystem
+        other as DelegatingFileSystem
         return localFileSystem == other.localFileSystem
     }
 

@@ -32,7 +32,6 @@ import me.zhanghai.android.files.provider.content.ContentFileSystem
 import me.zhanghai.android.files.provider.document.DocumentFileSystem
 import me.zhanghai.android.files.provider.document.resolver.ExternalStorageProviderHacks
 import me.zhanghai.android.files.provider.linux.LinuxFileSystem
-import me.zhanghai.android.files.provider.root.RootStrategy
 import me.zhanghai.android.files.provider.sftp.SftpFileSystem
 import me.zhanghai.android.files.provider.smb.SmbFileSystem
 import me.zhanghai.android.files.storage.DocumentTree
@@ -317,7 +316,6 @@ internal fun upgradeAppTo1_4_0() {
     migratePathSetting1_4_0(R.string.pref_key_file_list_default_directory)
     migrateSftpServersSetting1_4_0()
     migrateBookmarkDirectoriesSetting1_4_0()
-    migrateRootStrategySetting1_4_0()
     migratePathSetting1_4_0(R.string.pref_key_ftp_server_home_directory)
 }
 
@@ -451,17 +449,6 @@ private fun migrateSftpServersSetting1_4_0() {
         null
     }
     defaultSharedPreferences.edit { putString(key, newBytes?.toBase64()?.value) }
-}
-
-private fun migrateRootStrategySetting1_4_0() {
-    val key = application.getString(R.string.pref_key_root_strategy)
-    val oldValue = defaultSharedPreferences.getString(key, null)?.toInt() ?: return
-    val newValue = when (oldValue) {
-        0 -> RootStrategy.NEVER
-        3 -> RootStrategy.ALWAYS
-        else -> RootStrategy.AUTOMATIC
-    }.ordinal.toString()
-    defaultSharedPreferences.edit { putString(key, newValue) }
 }
 
 internal fun upgradeAppTo1_5_0() {

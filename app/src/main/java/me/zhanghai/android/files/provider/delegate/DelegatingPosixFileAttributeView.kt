@@ -3,8 +3,10 @@
  * All Rights Reserved.
  */
 
-package me.zhanghai.android.files.provider.remote
+package me.zhanghai.android.files.provider.delegate
 
+import android.os.Parcelable
+import java8.nio.file.Path
 import java8.nio.file.attribute.FileTime
 import me.zhanghai.android.files.provider.common.ByteString
 import me.zhanghai.android.files.provider.common.PosixFileAttributeView
@@ -12,15 +14,14 @@ import me.zhanghai.android.files.provider.common.PosixFileAttributes
 import me.zhanghai.android.files.provider.common.PosixFileModeBit
 import me.zhanghai.android.files.provider.common.PosixGroup
 import me.zhanghai.android.files.provider.common.PosixUser
-import me.zhanghai.android.files.provider.common.toParcelable
 import java.io.IOException
 
-abstract class RemotePosixFileAttributeView(
-    private val remoteInterface: RemoteInterface<IRemotePosixFileAttributeView>
-) : PosixFileAttributeView {
-    @Throws(IOException::class)
-    override fun readAttributes(): PosixFileAttributes =
-        remoteInterface.get().call { exception -> readAttributes(exception) }.value()
+abstract class DelegatingPosixFileAttributeView(
+    private val path: Path,
+    private val localAttributeView: PosixFileAttributeView
+) : PosixFileAttributeView, Parcelable {
+
+    override fun name(): String = localAttributeView.name()
 
     @Throws(IOException::class)
     override fun setTimes(
@@ -28,38 +29,39 @@ abstract class RemotePosixFileAttributeView(
         lastAccessTime: FileTime?,
         createTime: FileTime?
     ) {
-        remoteInterface.get().call { exception ->
-            setTimes(
-                lastModifiedTime?.toParcelable(), lastAccessTime?.toParcelable(),
-                createTime?.toParcelable(), exception
-            )
-        }
+        callLocal(path) { setTimes(lastModifiedTime, lastAccessTime, createTime) }
     }
 
     @Throws(IOException::class)
+    override fun readAttributes(): PosixFileAttributes = callLocal(path) { readAttributes() }
+
+    @Throws(IOException::class)
     override fun setOwner(owner: PosixUser) {
-        remoteInterface.get().call { exception -> setOwner(owner, exception) }
+        callLocal(path) { setOwner(owner) }
     }
 
     @Throws(IOException::class)
     override fun setGroup(group: PosixGroup) {
-        remoteInterface.get().call { exception -> setGroup(group, exception) }
+        callLocal(path) { setGroup(group) }
     }
 
     @Throws(IOException::class)
     override fun setMode(mode: Set<PosixFileModeBit>) {
-        remoteInterface.get().call { exception -> setMode(mode.toParcelable(), exception) }
+        callLocal(path) { setMode(mode) }
     }
 
     @Throws(IOException::class)
     override fun setSeLinuxContext(context: ByteString) {
-        remoteInterface.get().call { exception ->
-            setSeLinuxContext(context.toParcelable(), exception)
-        }
+        callLocal(path) { setSeLinuxContext(context) }
     }
 
     @Throws(IOException::class)
     override fun restoreSeLinuxContext() {
-        remoteInterface.get().call { exception -> restoreSeLinuxContext(exception) }
+        callLocal(path) { restoreSeLinuxContext() }
     }
+
+    @Suppress("UNUSED_PARAMETER")
+    @Throws(IOException::class)
+    private fun <R> callLocal(path: Path, block: PosixFileAttributeView.() -> R): R =
+        localAttributeView.block()
 }
