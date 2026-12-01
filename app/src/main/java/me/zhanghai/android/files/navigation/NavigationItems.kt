@@ -65,7 +65,8 @@ val navigationItems: List<NavigationItem?>
 private val storageItems: List<NavigationItem>
     @Size(min = 0)
     get() =
-        Settings.STORAGES.valueCompat.filter { it.isVisible }.map {
+        // Shomer: the file system root ("/") is never shown.
+        Settings.STORAGES.valueCompat.filter { it.isVisible && it !is FileSystemRoot }.map {
             if (it.path != null) PathStorageItem(it) else IntentStorageItem(it)
         }
 

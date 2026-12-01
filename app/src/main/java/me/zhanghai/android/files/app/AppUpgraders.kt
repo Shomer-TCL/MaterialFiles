@@ -35,7 +35,6 @@ import me.zhanghai.android.files.provider.linux.LinuxFileSystem
 import me.zhanghai.android.files.provider.sftp.SftpFileSystem
 import me.zhanghai.android.files.provider.smb.SmbFileSystem
 import me.zhanghai.android.files.storage.DocumentTree
-import me.zhanghai.android.files.storage.FileSystemRoot
 import me.zhanghai.android.files.storage.PrimaryStorageVolume
 import me.zhanghai.android.files.util.StableUriParceler
 import me.zhanghai.android.files.util.asBase64
@@ -235,7 +234,7 @@ internal fun upgradeAppTo1_2_0() {
 
 private fun migrateStoragesSetting1_2_0() {
     val key = application.getString(R.string.pref_key_storages)
-    val storages = (listOf(FileSystemRoot(null, true), PrimaryStorageVolume(null, true))
+    val storages = (listOf(PrimaryStorageVolume(null, true))
         + DocumentTreeUri.persistedUris.map {
             DocumentTree(
                 null, it.storageVolume?.getDescriptionCompat(application) ?: it.displayName

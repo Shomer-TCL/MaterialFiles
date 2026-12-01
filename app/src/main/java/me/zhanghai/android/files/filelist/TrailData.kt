@@ -9,6 +9,7 @@ import android.os.Parcelable
 import java8.nio.file.Path
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.linux.LocalPathPolicy
 
 class TrailData private constructor(
     val trail: List<Path>,
@@ -69,6 +70,10 @@ class TrailData private constructor(
             val archiveFile = if (path.isArchivePath) path.archiveFile else null
             while (true) {
                 trail.add(path)
+                // Shomer: the path bar stops at the storage volume root.
+                if (LocalPathPolicy.isStorageRoot(path)) {
+                    break
+                }
                 path = path.parent ?: break
             }
             trail.reverse()

@@ -8,9 +8,13 @@ package me.zhanghai.android.files.filelist
 import android.os.Parcelable
 import androidx.lifecycle.LiveData
 import java8.nio.file.Path
+import me.zhanghai.android.files.provider.linux.LocalPathPolicy
 
 class TrailLiveData : LiveData<TrailData>() {
     fun navigateTo(lastState: Parcelable, path: Path) {
+        // Shomer: nothing above the storage volumes; such paths go to the internal storage root.
+        @Suppress("NAME_SHADOWING")
+        val path = LocalPathPolicy.getBrowsablePath(path)
         val oldTrailData = value
         if (oldTrailData == null) {
             resetTo(path)
@@ -20,7 +24,7 @@ class TrailLiveData : LiveData<TrailData>() {
     }
 
     fun resetTo(path: Path) {
-        value = TrailData.of(path)
+        value = TrailData.of(LocalPathPolicy.getBrowsablePath(path))
     }
 
     fun navigateUp(): Boolean {

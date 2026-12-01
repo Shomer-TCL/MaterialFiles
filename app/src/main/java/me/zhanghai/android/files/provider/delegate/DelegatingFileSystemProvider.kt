@@ -77,7 +77,7 @@ abstract class DelegatingFileSystemProvider(
 
     @Throws(IOException::class)
     override fun createSymbolicLink(link: Path, target: Path, vararg attributes: FileAttribute<*>) {
-        callLocal(link, target) { createSymbolicLink(link, target, *attributes) }
+        callLocal(link) { createSymbolicLink(link, target, *attributes) }
     }
 
     @Throws(IOException::class)
@@ -185,13 +185,20 @@ abstract class DelegatingFileSystemProvider(
         }
     }
 
+    /** Shomer: central check, called before every path operation. Throws if not allowed. */
+    @Throws(IOException::class)
+    protected open fun checkPathAllowed(path: Path) {}
+
     @Suppress("UNUSED_PARAMETER")
     @Throws(IOException::class)
     private fun <R> callLocal(
         path: Path,
         isAttributeAccess: Boolean = false,
         block: FileSystemProvider.() -> R
-    ): R = localProvider.block()
+    ): R {
+        checkPathAllowed(path)
+        return localProvider.block()
+    }
 
     @Suppress("UNUSED_PARAMETER")
     @Throws(IOException::class)
@@ -200,5 +207,9 @@ abstract class DelegatingFileSystemProvider(
         path2: Path,
         isAttributeAccess: Boolean = false,
         block: FileSystemProvider.() -> R
-    ): R = localProvider.block()
+    ): R {
+        checkPathAllowed(path1)
+        checkPathAllowed(path2)
+        return localProvider.block()
+    }
 }
