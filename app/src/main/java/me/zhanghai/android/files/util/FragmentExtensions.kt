@@ -172,14 +172,22 @@ fun Fragment.showToast(text: CharSequence, duration: Int = Toast.LENGTH_SHORT) {
 }
 
 fun Fragment.startActivitySafe(intent: Intent, options: Bundle? = null) {
+    if (intent.isPackageInstallIntent()) {
+        showToast(R.string.shomer_package_install_disabled)
+        return
+    }
     try {
-        startActivity(intent, options)
+        startActivity(intent.excludingPackageInstallers(requireContext()), options)
     } catch (e: ActivityNotFoundException) {
         showToast(R.string.activity_not_found)
     }
 }
 
 fun Fragment.startActivityForResultSafe(intent: Intent, requestCode: Int, options: Bundle? = null) {
+    if (intent.isPackageInstallIntent()) {
+        showToast(R.string.shomer_package_install_disabled)
+        return
+    }
     try {
         startActivityForResult(intent, requestCode, options)
     } catch (e: ActivityNotFoundException) {

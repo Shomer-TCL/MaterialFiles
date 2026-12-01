@@ -16,6 +16,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.util.NotificationChannelTemplate
 import me.zhanghai.android.files.util.NotificationTemplate
+import me.zhanghai.android.files.util.isPackageInstallIntent
 import me.zhanghai.android.files.util.startActivitySafe
 
 val backgroundActivityStartNotificationTemplate =
@@ -37,6 +38,10 @@ val backgroundActivityStartNotificationTemplate =
 
 object BackgroundActivityStarter {
     fun startActivity(intent: Intent, title: CharSequence, text: CharSequence?, context: Context) {
+        // Shomer: never hand a package to an installer.
+        if (intent.isPackageInstallIntent()) {
+            return
+        }
         // TODO: Only use new task when in background?
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (isInForeground) {

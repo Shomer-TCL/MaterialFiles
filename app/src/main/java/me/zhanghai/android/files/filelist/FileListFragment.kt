@@ -109,7 +109,6 @@ import me.zhanghai.android.files.util.asFileNameOrNull
 import me.zhanghai.android.files.util.checkSelfPermission
 import me.zhanghai.android.files.util.copyText
 import me.zhanghai.android.files.util.create
-import me.zhanghai.android.files.util.createInstallPackageIntent
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.createManageAppAllFilesAccessPermissionIntent
 import me.zhanghai.android.files.util.createSendStreamIntent
@@ -133,7 +132,7 @@ import me.zhanghai.android.files.util.withChooser
 import me.zhanghai.android.files.viewer.image.ImageViewerActivity
 
 class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.Listener,
-    ConfirmReplaceFileDialogFragment.Listener, OpenApkDialogFragment.Listener,
+    ConfirmReplaceFileDialogFragment.Listener,
     ConfirmDeleteFilesDialogFragment.Listener, CreateArchiveDialogFragment.Listener,
     RenameFileDialogFragment.Listener, CreateFileDialogFragment.Listener,
     CreateDirectoryDialogFragment.Listener, NavigateToPathDialogFragment.Listener,
@@ -1212,7 +1211,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         if (file.mimeType.isApk) {
-            openApk(file)
+            // Shomer: never install; an APK can only be looked into as an archive.
+            if (file.isListable) {
+                navigateTo(file.listablePath)
+            } else {
+                showToast(R.string.shomer_package_install_disabled)
+            }
             return
         }
         if (file.isListable) {
@@ -1220,37 +1224,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         openFileWithIntent(file, false)
-    }
-
-    private fun openApk(file: FileItem) {
-        if (!file.isListable) {
-            installApk(file)
-            return
-        }
-        when (Settings.OPEN_APK_DEFAULT_ACTION.valueCompat) {
-            OpenApkDefaultAction.INSTALL -> installApk(file)
-            OpenApkDefaultAction.VIEW -> viewApk(file)
-            OpenApkDefaultAction.ASK -> OpenApkDialogFragment.show(file, this)
-        }
-    }
-
-    override fun installApk(file: FileItem) {
-        val path = file.path
-        val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (!path.isArchivePath) path.fileProviderUri else null
-        } else {
-            // PackageInstaller only supports file URI before N.
-            if (path.isLinuxPath) Uri.fromFile(path.toFile()) else null
-        }
-        if (uri != null) {
-            startActivitySafe(uri.createInstallPackageIntent())
-        } else {
-            FileJobService.installApk(path, requireContext())
-        }
-    }
-
-    override fun viewApk(file: FileItem) {
-        navigateTo(file.listablePath)
     }
 
     override fun openFileWith(file: FileItem) {

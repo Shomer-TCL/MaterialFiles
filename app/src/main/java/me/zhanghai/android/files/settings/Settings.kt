@@ -14,7 +14,6 @@ import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.compat.EnvironmentCompat2
 import me.zhanghai.android.files.filelist.FileSortOptions
 import me.zhanghai.android.files.filelist.FileViewType
-import me.zhanghai.android.files.filelist.OpenApkDefaultAction
 import me.zhanghai.android.files.navigation.BookmarkDirectory
 import me.zhanghai.android.files.navigation.StandardDirectorySettings
 import me.zhanghai.android.files.storage.PrimaryStorageVolume
@@ -155,13 +154,6 @@ object Settings {
         StringSettingLiveData(
             R.string.pref_key_archive_file_name_encoding,
             R.string.pref_default_value_archive_file_name_encoding
-        )
-
-    val OPEN_APK_DEFAULT_ACTION: SettingLiveData<OpenApkDefaultAction> =
-        EnumSettingLiveData(
-            R.string.pref_key_open_apk_default_action,
-            R.string.pref_default_value_open_apk_default_action,
-            OpenApkDefaultAction::class.java
         )
 
     val SHOW_PDF_THUMBNAIL_PRE_28: SettingLiveData<Boolean> = BooleanSettingLiveData(

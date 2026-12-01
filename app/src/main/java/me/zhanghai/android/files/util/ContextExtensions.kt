@@ -250,8 +250,12 @@ fun Context.showToast(text: CharSequence, duration: Int = Toast.LENGTH_SHORT) {
 }
 
 fun Context.startActivitySafe(intent: Intent, options: Bundle? = null) {
+    if (intent.isPackageInstallIntent()) {
+        showToast(R.string.shomer_package_install_disabled)
+        return
+    }
     try {
-        startActivity(intent, options)
+        startActivity(intent.excludingPackageInstallers(this), options)
     } catch (e: ActivityNotFoundException) {
         showToast(R.string.activity_not_found)
     }

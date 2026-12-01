@@ -87,7 +87,6 @@ import me.zhanghai.android.files.provider.common.toByteString
 import me.zhanghai.android.files.provider.common.toModeString
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.asFileName
-import me.zhanghai.android.files.util.createInstallPackageIntent
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
@@ -1451,23 +1450,6 @@ private fun FileJob.postCopyMoveNotification(
             R.plurals.file_job_move_notification_title_multiple_format
         )
     )
-}
-
-class InstallApkJob(private val file: Path) : FileJob() {
-    override fun run() {
-        open(
-            file, R.string.file_install_apk_from_background_title_format,
-            R.string.file_install_apk_from_background_text
-        ) { file ->
-            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                file.fileProviderUri
-            } else {
-                // PackageInstaller only supports file URI before N.
-                Uri.fromFile(file.toFile())
-            }
-            uri.createInstallPackageIntent()
-        }
-    }
 }
 
 class OpenFileJob(

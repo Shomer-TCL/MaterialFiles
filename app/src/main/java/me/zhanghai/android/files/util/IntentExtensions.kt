@@ -166,12 +166,6 @@ fun Uri.createViewIntent(mimeType: MimeType): Intent =
         .setDataAndType(this, mimeType.intentType)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-@Suppress("DEPRECATION")
-fun Uri.createInstallPackageIntent(): Intent =
-    Intent(Intent.ACTION_INSTALL_PACKAGE)
-        .setDataAndType(this, MimeType.APK.value)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-
 fun Uri.createCaptureImage(): Intent =
     Intent(MediaStore.ACTION_IMAGE_CAPTURE)
         .putExtra(MediaStore.EXTRA_OUTPUT, this)
