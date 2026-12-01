@@ -322,7 +322,11 @@ class FileListAdapter(
             }
         }
         holder.nameText.text = file.name
-        holder.descriptionText?.text = if (isDirectory) {
+        // Shomer: small screens show one line (the name) per file.
+        val showDescription = holder.itemView.resources.getBoolean(
+            R.bool.shomer_file_item_show_description
+        )
+        holder.descriptionText?.text = if (isDirectory || !showDescription) {
             null
         } else {
             val context = holder.descriptionText!!.context

@@ -13,6 +13,8 @@
     </style>
     <style name="Platform.Theme.MaterialFiles" parent="Platform.V23.Theme.MaterialFiles" />
     <style name="Base.Theme.MaterialFiles" parent="Platform.Theme.MaterialFiles">
+        <!-- Shomer: smaller toolbars on small screens. -->
+        <item name="actionBarSize">@dimen/shomer_action_bar_size</item>
 
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
@@ -46,6 +48,8 @@
     </style>
     <style name="Platform.Theme.MaterialFiles.Translucent" parent="Platform.V23.Theme.MaterialFiles.Translucent" />
     <style name="Base.Theme.MaterialFiles.Translucent" parent="Platform.Theme.MaterialFiles.Translucent">
+        <!-- Shomer: smaller toolbars on small screens. -->
+        <item name="actionBarSize">@dimen/shomer_action_bar_size</item>
         <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -63,6 +67,8 @@
     </style>
     <style name="Platform.Theme.MaterialFiles.Immersive" parent="Platform.V23.Theme.MaterialFiles.Immersive" />
     <style name="Base.Theme.MaterialFiles.Immersive" parent="Platform.Theme.MaterialFiles.Immersive">
+        <!-- Shomer: smaller toolbars on small screens. -->
+        <item name="actionBarSize">@dimen/shomer_action_bar_size</item>
 
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>

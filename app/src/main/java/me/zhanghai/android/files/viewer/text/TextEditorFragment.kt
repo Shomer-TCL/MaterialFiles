@@ -27,6 +27,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.TextEditorFragmentBinding
 import me.zhanghai.android.files.ui.ThemedFastScroller
 import me.zhanghai.android.files.util.ActionState
+import me.zhanghai.android.files.util.shrinkTopDrawableForSmallScreen
 import me.zhanghai.android.files.util.DataState
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.addOnBackPressedCallback
@@ -102,6 +103,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val activity = requireActivity() as AppCompatActivity
         activity.lifecycleScope.launchWhenCreated {
             activity.setSupportActionBar(binding.toolbar)
+            binding.errorText.shrinkTopDrawableForSmallScreen()
             activity.supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         }
 

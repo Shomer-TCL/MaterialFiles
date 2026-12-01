@@ -122,6 +122,7 @@ import me.zhanghai.android.files.util.setOnEditorConfirmActionListener
 import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.SoftKeyMenuHandler
 import me.zhanghai.android.files.util.isKeypadDevice
+import me.zhanghai.android.files.util.shrinkTopDrawableForSmallScreen
 import me.zhanghai.android.files.util.moveAllItemsToOverflow
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.supportsExternalStorageManager
@@ -239,6 +240,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             )
         }
         binding.swipeRefreshLayout.setOnRefreshListener { this.refresh() }
+        (binding.emptyView as? TextView)?.shrinkTopDrawableForSmallScreen()
+        binding.errorText.shrinkTopDrawableForSmallScreen()
         layoutManager = GridLayoutManager(activity, 1)
         binding.recyclerView.layoutManager = layoutManager
         adapter = FileListAdapter(this)
