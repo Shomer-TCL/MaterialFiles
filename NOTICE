@@ -1,0 +1,21 @@
+Files (com.shomer.files)
+
+This is a modified version of Material Files, Copyright (C) 2018 Hai Zhang
+(https://github.com/zhanghai/MaterialFiles), licensed under the GNU General
+Public License version 3 or later (see LICENSE). Upstream copyright notices
+and per-file headers are kept.
+
+Modified by Shomer in 2026: Firebase and the Google Play services check
+removed; root access (libsu, Shizuku) and APK installing removed; keypad
+soft-key menus, keypad zoom and pan in the image viewer, compact layout for
+small screens; local file access limited to the user storage volumes;
+application id changed to com.shomer.files (with the app's own intent actions
+and shortcut targets renamed to match).
+
+Third-party material: no third-party source code is vendored in this
+repository beyond what upstream ships. The libraries pulled in by Gradle and
+compiled into the APK (for example AndroidX, Material Components, Kotlin,
+SMBJ, sshj, jcifs-ng, Apache Commons Net, Apache FtpServer, Bouncy Castle,
+Coil, dav4jvm, PhotoView, libarchive and its compression libraries) keep their
+own licenses; upstream lists them with their notices in
+app/src/main/res/raw/licenses.xml, which the app shows under About > Licenses.
