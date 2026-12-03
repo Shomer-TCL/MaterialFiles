@@ -9,6 +9,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import androidx.annotation.Dimension
@@ -45,12 +46,13 @@ object CheckableItemBackground {
             }
             // Shomer: keypad phones have no touch, so the focused row must be easy to see: it gets
             // its own fill (stronger when it is also checked).
-            fun fill(alpha: Float): Drawable = GradientDrawable().apply {
+            // Shomer modern look: plus a 2dp outline in the accent colour.
+            fun fill(alpha: Float): Drawable = InsetDrawable(GradientDrawable().apply {
                 cornerRadius = context.dpToDimension(cornerSizeDp)
                 val primaryColor = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
                 setColor(primaryColor.asColor().withModulatedAlpha(alpha).value)
-                setStroke(2 * context.dpToDimensionPixelOffset(insetDp), Color.TRANSPARENT)
-            }
+                setStroke(context.dpToDimensionPixelOffset(2f), primaryColor)
+            }, context.dpToDimensionPixelOffset(insetDp))
             addState(
                 intArrayOf(android.R.attr.state_checked, android.R.attr.state_focused), fill(0.32f)
             )
