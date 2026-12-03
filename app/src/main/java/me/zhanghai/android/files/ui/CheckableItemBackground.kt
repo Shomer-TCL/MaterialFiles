@@ -43,7 +43,19 @@ object CheckableItemBackground {
                 setColor(primaryColor.asColor().withModulatedAlpha(0.12f).value)
                 setStroke(2 * context.dpToDimensionPixelOffset(insetDp), Color.TRANSPARENT)
             }
+            // Shomer: keypad phones have no touch, so the focused row must be easy to see: it gets
+            // its own fill (stronger when it is also checked).
+            fun fill(alpha: Float): Drawable = GradientDrawable().apply {
+                cornerRadius = context.dpToDimension(cornerSizeDp)
+                val primaryColor = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+                setColor(primaryColor.asColor().withModulatedAlpha(alpha).value)
+                setStroke(2 * context.dpToDimensionPixelOffset(insetDp), Color.TRANSPARENT)
+            }
+            addState(
+                intArrayOf(android.R.attr.state_checked, android.R.attr.state_focused), fill(0.32f)
+            )
             addState(intArrayOf(android.R.attr.state_checked), checkedDrawable)
+            addState(intArrayOf(android.R.attr.state_focused), fill(0.20f))
             addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
         }
 }

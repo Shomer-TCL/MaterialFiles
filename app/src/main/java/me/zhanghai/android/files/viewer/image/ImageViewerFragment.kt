@@ -238,6 +238,8 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
         return true
     }
 
+    private var okDownHere = false
+
     fun onKeyEvent(event: KeyEvent): Boolean {
         if (!this::adapter.isInitialized) {
             return false
@@ -284,13 +286,21 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
                 // Not zoomed in: up/down only move the focus in the toolbar when it is shown.
                 return !isSystemUiVisible
             }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (isSystemUiVisible) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (isSystemUiVisible && !okDownHere) {
                     // Let the focused toolbar button (if any) get the click.
                     return false
                 }
-                if (isDown && event.repeatCount == 0) {
-                    systemUiHelper.toggle()
+                // Shomer: act on OK's UP (only for a press whose DOWN came here).
+                if (isDown) {
+                    if (event.repeatCount == 0) {
+                        okDownHere = true
+                    }
+                } else {
+                    if (okDownHere && !event.isCanceled) {
+                        systemUiHelper.toggle()
+                    }
+                    okDownHere = false
                 }
                 return true
             }

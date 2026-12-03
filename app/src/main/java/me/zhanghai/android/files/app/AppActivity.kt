@@ -11,6 +11,7 @@ import android.view.Menu
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import me.zhanghai.android.files.dpad.Dpad
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.night.NightModeHelper
 import me.zhanghai.android.files.util.SoftKeyMenuHandler
@@ -59,6 +60,10 @@ abstract class AppActivity : AppCompatActivity() {
                 }
                 return true
             }
+        }
+        // Shomer: one row per Up/Down in lists (see Dpad.stepList); everything else as before.
+        if (Dpad.stepList(this, event)) {
+            return true
         }
         return super.dispatchKeyEvent(event)
     }
