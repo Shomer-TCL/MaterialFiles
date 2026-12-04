@@ -267,6 +267,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         addOnBackPressedCallback(overlayActionMode.onBackPressedCallback)
         binding.drawerLayout?.let {
             addOnBackPressedCallback(DrawerLayoutOnBackPressedCallback(it))
+            // Shomer: the left soft key reads "Edit" while the drawer is open.
+            it.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+                override fun onDrawerOpened(drawerView: View) = refreshSoftKeyLabels()
+                override fun onDrawerClosed(drawerView: View) = refreshSoftKeyLabels()
+            })
         }
 
         if (!viewModel.hasTrail) {
@@ -590,6 +595,21 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         updateKeypadMenuItems()
         return false
+    }
+
+    override fun softLeftLabel(): CharSequence? {
+        val drawerLayout = binding.drawerLayout
+        if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            return getString(R.string.softkey_edit)
+        }
+        if (overlayActionMode.isActive) {
+            return getString(R.string.softkey_actions)
+        }
+        return null
+    }
+
+    private fun refreshSoftKeyLabels() {
+        (activity as? me.zhanghai.android.files.app.AppActivity)?.updateSoftKeyLabels()
     }
 
     private fun updateKeypadMenuItems() {
@@ -1009,8 +1029,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
                 override fun onToolbarActionModeFinished(toolbarActionMode: ToolbarActionMode) {
                     onOverlayActionModeFinished()
+                    refreshSoftKeyLabels()
                 }
             })
+            refreshSoftKeyLabels()
         }
     }
 

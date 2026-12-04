@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shomer: soft-key label bar (TCL Flip 2). -->
+<resources>
+    <item name="dpad_softkey_bar" type="id" />
+    <item name="dpad_softkey_left" type="id" />
+    <item name="dpad_softkey_right" type="id" />
+    <!-- modern-1 palette: cards #161B22, text light. -->
+    <color name="shomer_softkey_background">#FF161B22</color>
+    <color name="shomer_softkey_text">#FFE6EDF3</color>
+    <string name="softkey_menu">Menu</string>
+    <string name="softkey_back">Back</string>
+    <string name="softkey_edit">Edit</string>
+    <string name="softkey_actions">Actions</string>
+</resources>

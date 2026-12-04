@@ -37,6 +37,7 @@ import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
+import me.zhanghai.android.files.util.isKeypadDevice
 import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
@@ -205,7 +206,17 @@ class FileListAdapter(
                     )
                 }
             }
-            popupMenu = PopupMenu(menuButton.context, menuButton)
+            // Shomer: on keypad phones the row is the only D-pad stop: the ⋮ button is hidden
+            // (its menu opens from the left soft key, anchored to the row) and the icon, which
+            // selects on touch, is not a stop of its own.
+            val isKeypad = parent.context.isKeypadDevice
+            if (isKeypad) {
+                menuButton.isVisible = false
+                menuButton.isFocusable = false
+                iconLayout.isFocusable = false
+                itemLayout.isFocusable = true
+            }
+            popupMenu = PopupMenu(menuButton.context, if (isKeypad) itemLayout else menuButton)
                 .apply { inflate(R.menu.file_item) }
             menuButton.setOnClickListener { popupMenu.show() }
         }
