@@ -45,6 +45,12 @@ interface SoftKeyMenuHandler {
      * @return true if handled; false to let the activity open its options menu.
      */
     fun onSoftLeftKey(): Boolean
+
+    /**
+     * Label shown above the left soft key, or null to show the activity's default ("Menu" when
+     * it has a menu, otherwise nothing).
+     */
+    fun softLeftLabel(): CharSequence? = null
 }
 
 /**

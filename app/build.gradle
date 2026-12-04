@@ -51,6 +51,18 @@ android {
             path 'CMakeLists.txt'
         }
     }
+    // Shomer: Robolectric tests for the keypad (TCL Flip 2) layer.
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                systemProperty 'robolectric.graphicsMode', 'NATIVE'
+                if (System.getenv('SHOTS_DIR') != null) {
+                    systemProperty 'shots.dir', System.getenv('SHOTS_DIR')
+                }
+            }
+        }
+    }
     lint {
         // For "Invalid package reference in library; not included in Android: javax.security.sasl.
         // Referenced from org.apache.mina.proxy.ProxyAuthException."
@@ -101,6 +113,9 @@ dependencies {
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

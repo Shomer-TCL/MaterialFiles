@@ -9,9 +9,12 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.View
+import android.view.Window
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.dpad.Dpad
+import me.zhanghai.android.files.dpad.SoftKeyBar
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
 import me.zhanghai.android.files.theme.night.NightModeHelper
 import me.zhanghai.android.files.util.SoftKeyMenuHandler
@@ -20,6 +23,12 @@ import me.zhanghai.android.files.util.moveAllItemsToOverflow
 
 abstract class AppActivity : AppCompatActivity() {
     private var isDelegateCreated = false
+
+    // Shomer: whether the options menu has anything to show, for the soft-key label.
+    private var hasOptionsMenuItems = false
+
+    private val softKeyFocusListener =
+        android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, _ -> updateSoftKeyLabels() }
 
     override fun getDelegate(): AppCompatDelegate {
         val delegate = super.getDelegate()
@@ -35,6 +44,49 @@ abstract class AppActivity : AppCompatActivity() {
         CustomThemeHelper.apply(this)
 
         super.onCreate(savedInstanceState)
+    }
+
+    // Shomer: label bar for the two soft keys, on keypad phones only.
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        if (isKeypadDevice && SoftKeyBar.install(this)) {
+            window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(softKeyFocusListener)
+            updateSoftKeyLabels()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateSoftKeyLabels()
+    }
+
+    override fun onDestroy() {
+        window.peekDecorView()?.viewTreeObserver?.let {
+            if (it.isAlive) {
+                it.removeOnGlobalFocusChangeListener(softKeyFocusListener)
+            }
+        }
+        super.onDestroy()
+    }
+
+    /** Updates the soft-key labels; call when what the left soft key does may have changed. */
+    fun updateSoftKeyLabels() {
+        if (!isKeypadDevice) {
+            return
+        }
+        var left: CharSequence? = null
+        for (fragment in supportFragmentManager.fragments) {
+            if (fragment is SoftKeyMenuHandler && fragment.isResumed) {
+                left = fragment.softLeftLabel()
+                if (left != null) {
+                    break
+                }
+            }
+        }
+        if (left == null) {
+            left = if (hasOptionsMenuItems) getString(R.string.softkey_menu) else ""
+        }
+        SoftKeyBar.setLabels(this, left, getString(R.string.softkey_back))
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -85,6 +137,11 @@ abstract class AppActivity : AppCompatActivity() {
         val result = super.onPreparePanel(featureId, view, menu)
         if (isKeypadDevice) {
             menu.moveAllItemsToOverflow()
+            if (featureId == Window.FEATURE_OPTIONS_PANEL) {
+                // MenuBuilder.hasVisibleItems() is forced true for toolbars, so look at the items.
+                hasOptionsMenuItems = result && (0 until menu.size()).any { menu.getItem(it).isVisible }
+                updateSoftKeyLabels()
+            }
         }
         return result
     }
