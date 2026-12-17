@@ -539,25 +539,33 @@ object DocumentResolver {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
             treeUri, parentDocumentId
         )
-        query(
-            childrenUri, arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME
-            ), null
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                val childDocumentId = cursor.requireString(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID
-                )
-                val childDisplayName = cursor.requireString(
+        while (true) {
+            val finished = query(
+                childrenUri, arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME
-                )
-                val childPath = parentPath.resolve(childDisplayName)
-                pathDocumentIdCache[childPath] = childDocumentId
-                if (childDisplayName == displayName) {
-                    return childDocumentId
+                ), null
+            ).use { cursor ->
+                if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
+                    cursor.waitUntilChanged()
+                    return@use false
                 }
+                while (cursor.moveToNext()) {
+                    val childDocumentId = cursor.requireString(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID
+                    )
+                    val childDisplayName = cursor.requireString(
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME
+                    )
+                    val childPath = parentPath.resolve(childDisplayName)
+                    pathDocumentIdCache[childPath] = childDocumentId
+                    if (childDisplayName == displayName) {
+                        return childDocumentId
+                    }
+                }
+                true
             }
+            if (finished) break
         }
         throw ResolverException(
             FileNotFoundException("Cannot find document ID for ${parentPath.resolve(displayName)}")
