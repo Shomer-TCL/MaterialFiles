@@ -34,6 +34,7 @@ open class PathIteratorDirectoryStream(
                     throw DirectoryIteratorException(e)
                 }
             }.iterator()
+            isIteratorReturned = true
             return object : MutableIterator<Path> {
                 override fun hasNext(): Boolean = synchronized(lock) { filteredIterator.hasNext() }
 
@@ -52,8 +53,8 @@ open class PathIteratorDirectoryStream(
             if (isClosed) {
                 return
             }
-            closeable?.close()
             isClosed = true
+            closeable?.close()
         }
     }
 }
