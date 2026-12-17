@@ -40,6 +40,15 @@ class ImageViewerActivity : AppActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            val fragment = supportFragmentManager.findFragmentById(android.R.id.content)
+                as? ImageViewerFragment
+            fragment?.clearViewerOkPress()
+        }
+    }
+
     companion object {
         private val EXTRA_POSITION = "${ImageViewerActivity::class.java.name}.extra.POSITION"
 
