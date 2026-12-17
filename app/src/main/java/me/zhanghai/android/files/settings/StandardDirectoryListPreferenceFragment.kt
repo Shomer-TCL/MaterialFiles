@@ -35,6 +35,19 @@ class StandardDirectoryListPreferenceFragment : PreferenceFragmentCompat(),
     ) {
         var preferenceScreen = preferenceScreen
         val context = requireContext()
+        val currentScreen = preferenceScreen
+        if (currentScreen != null
+            && currentScreen.preferenceCount == standardDirectories.size
+            && standardDirectories.indices.all {
+                currentScreen.getPreference(it).key == standardDirectories[it].key
+            }) {
+            // A switch update should not remove the currently focused row from the adapter.
+            standardDirectories.forEachIndexed { index, directory ->
+                val preference = currentScreen.getPreference(index) as SwitchPreferenceCompat
+                bindPreference(preference, directory)
+            }
+            return
+        }
         val oldPreferences = mutableMapOf<String, Preference>()
         if (preferenceScreen == null) {
             preferenceScreen = preferenceManager.createPreferenceScreen(context)
@@ -46,7 +59,6 @@ class StandardDirectoryListPreferenceFragment : PreferenceFragmentCompat(),
                 oldPreferences[preference.key] = preference
             }
         }
-        val secondaryTextColor = context.getColorByAttr(android.R.attr.textColorSecondary)
         for (standardDirectory in standardDirectories) {
             val key = standardDirectory.key
             var preference = oldPreferences[key] as SwitchPreferenceCompat?
@@ -57,29 +69,42 @@ class StandardDirectoryListPreferenceFragment : PreferenceFragmentCompat(),
                     onPreferenceClickListener = this@StandardDirectoryListPreferenceFragment
                 }
             }
-            preference.apply {
-                icon = context.getDrawableCompat(standardDirectory.iconRes).apply {
-                    mutate()
-                    setTintCompat(secondaryTextColor)
-                }
-                title = standardDirectory.getTitle(context)
-                summary = getExternalStorageDirectory(standardDirectory.relativePath)
-                isChecked = standardDirectory.isEnabled
-            }
+            bindPreference(preference, standardDirectory)
             preferenceScreen.addPreference(preference)
+        }
+    }
+
+    private fun bindPreference(
+        preference: SwitchPreferenceCompat,
+        standardDirectory: StandardDirectory
+    ) {
+        val context = requireContext()
+        val secondaryTextColor = context.getColorByAttr(android.R.attr.textColorSecondary)
+        preference.apply {
+            icon = context.getDrawableCompat(standardDirectory.iconRes).apply {
+                mutate()
+                setTintCompat(secondaryTextColor)
+            }
+            title = standardDirectory.getTitle(context)
+            summary = getExternalStorageDirectory(standardDirectory.relativePath)
+            isChecked = standardDirectory.isEnabled
         }
     }
 
     override fun onPreferenceClick(preference: Preference): Boolean {
         preference as SwitchPreferenceCompat
         val id = preference.key
+        if (preferenceScreen?.findPreference<Preference>(id) !== preference) {
+            return true
+        }
+        val standardDirectory = StandardDirectoriesLiveData.valueCompat.find { it.key == id }
+            ?: return true
         val isEnabled = preference.isChecked
         val settingsList = Settings.STANDARD_DIRECTORY_SETTINGS.valueCompat.toMutableList()
         val index = settingsList.indexOfFirst { it.id == id }
         if (index != -1) {
             settingsList[index] = settingsList[index].copy(isEnabled = isEnabled)
         } else {
-            val standardDirectory = StandardDirectoriesLiveData.valueCompat.find { it.key == id }!!
             settingsList += standardDirectory.toSettings().copy(isEnabled = isEnabled)
         }
         Settings.STANDARD_DIRECTORY_SETTINGS.putValue(settingsList)
