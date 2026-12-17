@@ -175,8 +175,9 @@ internal object SftpCopyMove {
                             e2.addSuppressed(exception)
                             throw e2.toFileSystemException(target.toString())
                         }
+                    } else {
+                        throw e.toFileSystemException(target.toString())
                     }
-                    throw e.toFileSystemException(target.toString())
                 }
                 copyOptions.progressListener?.invoke(sourceSize)
             }
