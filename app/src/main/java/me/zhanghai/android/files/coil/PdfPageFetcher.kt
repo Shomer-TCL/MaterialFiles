@@ -21,6 +21,8 @@ import coil.fetch.Fetcher
 import coil.request.ImageRequest
 import coil.request.Options
 import coil.request.Parameters
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.math.roundToInt
 
 fun ImageRequest.Builder.pdfBackgroundColor(@ColorInt backgroundColor: Int): ImageRequest.Builder =
@@ -72,14 +74,22 @@ class PdfPageFetcher(
                     val height = (scale * srcHeight).roundToInt().coerceAtLeast(1)
                     val config = options.config.toSoftware()
                     val bitmap = createBitmap(width, height, config)
-                    val backgroundColor = options.parameters.pdfBackgroundColor() ?: Color.WHITE
-                    bitmap.eraseColor(backgroundColor)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    DrawableResult(
-                        drawable = bitmap.toDrawable(options.context.resources),
-                        isSampled = scale < 1.0,
-                        dataSource = DataSource.DISK
-                    )
+                    var handedOff = false
+                    try {
+                        val backgroundColor = options.parameters.pdfBackgroundColor() ?: Color.WHITE
+                        bitmap.eraseColor(backgroundColor)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        currentCoroutineContext().ensureActive()
+                        DrawableResult(
+                            drawable = bitmap.toDrawable(options.context.resources),
+                            isSampled = scale < 1.0,
+                            dataSource = DataSource.DISK
+                        ).also { handedOff = true }
+                    } finally {
+                        if (!handedOff) {
+                            bitmap.recycle()
+                        }
+                    }
                 }
             }
         }
