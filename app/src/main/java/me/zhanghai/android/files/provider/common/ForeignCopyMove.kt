@@ -101,7 +101,6 @@ internal object ForeignCopyMove {
         }
         // We don't take error when copying attribute fatal, so errors will only be logged from
         // now on.
-        val targetAttributeView = target.getFileAttributeView(BasicFileAttributeView::class.java)!!
         val lastModifiedTime = sourceAttributes.lastModifiedTime()
             .takeIf { it != FileTime::class.EPOCH }
         val lastAccessTime = if (copyOptions.copyAttributes) {
@@ -115,7 +114,8 @@ internal object ForeignCopyMove {
             null
         }
         try {
-            targetAttributeView.setTimes(lastModifiedTime, lastAccessTime, creationTime)
+            target.getFileAttributeView(BasicFileAttributeView::class.java)
+                ?.setTimes(lastModifiedTime, lastAccessTime, creationTime)
         } catch (e: IOException) {
             e.printStackTrace()
         } catch (e: UnsupportedOperationException) {
