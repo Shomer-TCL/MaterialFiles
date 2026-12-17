@@ -97,12 +97,12 @@ class FileJobErrorDialogFragment : AppCompatDialogFragment() {
     private fun onRemountStateChanged(state: ActionState<PosixFileStore, Unit>) {
         when (state) {
             is ActionState.Ready, is ActionState.Running -> updateRemountButton()
-            is ActionState.Success -> viewModel.finishRemounting()
+            is ActionState.Success -> viewModel.finishRemounting(state)
             is ActionState.Error -> {
                 val throwable = state.throwable
                 throwable.printStackTrace()
                 showToast(throwable.toString())
-                viewModel.finishRemounting()
+                viewModel.finishRemounting(state)
             }
         }
     }

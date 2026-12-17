@@ -7,6 +7,7 @@ package me.zhanghai.android.files.filejob
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,22 +25,23 @@ class FileJobErrorViewModel : ViewModel() {
 
     fun remount(fileStore: PosixFileStore) {
         viewModelScope.launch {
-            check(_remountState.value.isReady)
+            if (!_remountState.value.isReady) return@launch
             _remountState.value = ActionState.Running(fileStore)
             _remountState.value = try {
                 runInterruptible(Dispatchers.IO) {
                     fileStore.isReadOnly = false
                 }
                 ActionState.Success(fileStore, Unit)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ActionState.Error(fileStore, e)
             }
         }
     }
 
-    fun finishRemounting() {
-        viewModelScope.launch {
-            check(_remountState.value.isFinished)
+    fun finishRemounting(state: ActionState<PosixFileStore, Unit>) {
+        if (state.isFinished && _remountState.value === state) {
             _remountState.value = ActionState.Ready()
         }
     }
