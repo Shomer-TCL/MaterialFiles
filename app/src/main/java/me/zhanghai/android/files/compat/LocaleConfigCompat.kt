@@ -70,7 +70,8 @@ class LocaleConfigCompat(context: Context) {
             val resourceId = try {
                 getLocaleConfigResourceId(context)
             } catch (e: Exception) {
-                Log.w(TAG, "The resource file pointed to by the given resource ID isn't found.", e)
+                Log.w(TAG, "Failed to locate the app locale configuration.", e)
+                ResourcesCompat.ID_NULL
             }
             if (resourceId == ResourcesCompat.ID_NULL) {
                 status = STATUS_NOT_SPECIFIED
@@ -80,8 +81,7 @@ class LocaleConfigCompat(context: Context) {
                     supportedLocales = resources.getXml(resourceId).use { parseLocaleConfig(it) }
                     status = STATUS_SUCCESS
                 } catch (e: Exception) {
-                    val resourceEntryName = resources.getResourceEntryName(resourceId)
-                    Log.w(TAG, "Failed to parse XML configuration from $resourceEntryName", e)
+                    Log.w(TAG, "Failed to parse app locale configuration resource $resourceId", e)
                     status = STATUS_PARSING_FAILED
                 }
             }
@@ -97,7 +97,9 @@ class LocaleConfigCompat(context: Context) {
             // until we can't find the next asset containing AndroidManifest.xml.
             var cookie = 1
             var isAndroidManifestFound = false
-            while (true) {
+            // There is no public asset count API on these releases. Bound the search for
+            // the first manifest, but preserve scanning consecutive manifests once found.
+            while (isAndroidManifestFound || cookie <= MAX_INITIAL_MANIFEST_COOKIE) {
                 val parser = try {
                     context.assets.openXmlResourceParser(cookie, FILE_NAME_ANDROID_MANIFEST)
                 } catch (e: FileNotFoundException) {
@@ -121,8 +123,15 @@ class LocaleConfigCompat(context: Context) {
                         if (parser.getAttributeValue(null, ATTR_PACKAGE) != context.packageName) {
                             break
                         }
-                        while (parser.next() != XmlPullParser.END_TAG) {
-                            if (parser.eventType != XmlPullParser.START_TAG) {
+                        while (true) {
+                            val type = parser.next()
+                            if (type == XmlPullParser.END_DOCUMENT) {
+                                return ResourcesCompat.ID_NULL
+                            }
+                            if (type == XmlPullParser.END_TAG) {
+                                break
+                            }
+                            if (type != XmlPullParser.START_TAG) {
                                 continue
                             }
                             if (parser.name != TAG_APPLICATION) {
@@ -150,8 +159,13 @@ class LocaleConfigCompat(context: Context) {
                     parser.skipCurrentTag()
                     continue
                 }
-                while (parser.next() != XmlPullParser.END_TAG) {
-                    if (parser.eventType != XmlPullParser.START_TAG) {
+                while (true) {
+                    val type = parser.next()
+                    if (type == XmlPullParser.END_TAG) {
+                        break
+                    }
+                    check(type != XmlPullParser.END_DOCUMENT) { "Unclosed locale-config element" }
+                    if (type != XmlPullParser.START_TAG) {
                         continue
                     }
                     if (parser.name != TAG_LOCALE) {
@@ -178,6 +192,7 @@ class LocaleConfigCompat(context: Context) {
             private const val TAG = "LocaleConfigCompat"
 
             private const val FILE_NAME_ANDROID_MANIFEST = "AndroidManifest.xml"
+            private const val MAX_INITIAL_MANIFEST_COOKIE = 256
 
             private const val TAG_APPLICATION = "application"
             private const val TAG_LOCALE_CONFIG = "locale-config"
