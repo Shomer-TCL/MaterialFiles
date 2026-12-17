@@ -43,8 +43,9 @@ class EditExternalStorageShortcutDialogFragment : AppCompatDialogFragment() {
                 binding.rootIdEdit.doAfterTextChanged { updateNamePlaceholder() }
                 binding.pathEdit.doAfterTextChanged { updateNamePlaceholder() }
                 if (savedInstanceState == null) {
+                    // Leave automatic names in the placeholder so path edits update them.
                     binding.nameEdit.setTextWithSelection(
-                        externalStorageShortcut.getName(binding.nameEdit.context)
+                        externalStorageShortcut.customName.orEmpty()
                     )
                     val uri = externalStorageShortcut.uri
                     binding.rootIdEdit.setText(uri.rootId)
