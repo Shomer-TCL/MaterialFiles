@@ -34,8 +34,8 @@ See [Privacy](PRIVACY.md) for what this Shomer build stores and shares, and
 
 ## Build
 
-JDK 21 and the Android SDK (compileSdk 37, build-tools 37.0.0, NDK as set in
-`app/build.gradle`).
+JDK 21 and the Android SDK (`compileSdk` 37, `compileSdkMinor` 2, build-tools
+37.0.0, and the NDK version set in `app/build.gradle`).
 
 ```sh
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk

@@ -54,7 +54,13 @@ abstract class SettingLiveData<T>(
 
     private fun loadValue() {
         @Suppress("UNCHECKED_CAST")
-        value = getValue(sharedPreferences, key, defaultValue as T)
+        val fallback = defaultValue as T
+        value = try {
+            getValue(sharedPreferences, key, fallback)
+        } catch (e: ClassCastException) {
+            // A restored preference may have been saved by an older storage schema.
+            fallback
+        }
     }
 
     protected abstract fun getValue(
