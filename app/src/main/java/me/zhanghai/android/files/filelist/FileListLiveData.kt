@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.filelist
 
 import android.os.AsyncTask
+import android.os.Handler
+import android.os.Looper
 import java8.nio.file.DirectoryIteratorException
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
@@ -16,13 +18,15 @@ import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
 import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
-import me.zhanghai.android.files.util.valueCompat
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 
 class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List<FileItem>>>() {
     private var future: Future<Unit>? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var generation = 0L
+    private var closed = false
 
     private val observer: PathObserver
 
@@ -35,8 +39,11 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     }
 
     fun loadValue() {
+        if (closed) return
+        val request = ++generation
+        val previous = value?.value
         future?.cancel(true)
-        value = Loading(value?.value)
+        value = Loading(previous)
         future = (AsyncTask.THREAD_POOL_EXECUTOR as ExecutorService).submit<Unit> {
             val value = try {
                 path.newDirectoryStream().use { directoryStream ->
@@ -55,13 +62,16 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
                     Success(fileList as List<FileItem>)
                 }
             } catch (e: Exception) {
-                Failure(valueCompat.value, e)
+                Failure(previous, e)
             }
-            postValue(value)
+            mainHandler.post {
+                if (!closed && request == generation) this.value = value
+            }
         }
     }
 
     private fun onChangeObserved() {
+        if (closed) return
         if (hasActiveObservers()) {
             loadValue()
         } else {
@@ -77,6 +87,8 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
     }
 
     override fun close() {
+        closed = true
+        ++generation
         observer.close()
         future?.cancel(true)
     }

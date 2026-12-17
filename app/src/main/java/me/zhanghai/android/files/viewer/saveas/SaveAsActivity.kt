@@ -33,6 +33,8 @@ class SaveAsActivity : AppActivity() {
             finish()
             return
         }
+        // The result registry restores an already launched picker after recreation.
+        if (savedInstanceState != null) return
         val title = path.fileName.toString()
         val initialPath =
             Paths.get(
@@ -46,7 +48,13 @@ class SaveAsActivity : AppActivity() {
             finish()
             return
         }
-        FileJobService.save(intent.saveAsPath!!, result, this)
+        val source = intent.saveAsPath
+        if (source == null) {
+            showToast(R.string.save_as_error)
+            finish()
+            return
+        }
+        FileJobService.save(source, result, this)
         finish()
     }
 }

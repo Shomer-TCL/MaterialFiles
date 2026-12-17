@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.filelist
 
 import android.os.AsyncTask
+import android.os.Handler
+import android.os.Looper
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.loadFileItem
@@ -15,7 +17,6 @@ import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
 import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
-import me.zhanghai.android.files.util.valueCompat
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
@@ -25,12 +26,17 @@ class SearchFileListLiveData(
     private val query: String
 ) : CloseableLiveData<Stateful<List<FileItem>>>() {
     private var future: Future<Unit>? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var generation = 0L
+    private var closed = false
 
     init {
         loadValue()
     }
 
     fun loadValue() {
+        if (closed) return
+        val request = ++generation
         future?.cancel(true)
         value = Loading(emptyList())
         future = (AsyncTask.THREAD_POOL_EXECUTOR as ExecutorService).submit<Unit> {
@@ -47,17 +53,24 @@ class SearchFileListLiveData(
                         }
                         fileList.add(fileItem)
                     }
-                    postValue(Loading(fileList.toList()))
+                    publish(request, Loading(fileList.toList()))
                 }
-                postValue(Success(fileList))
+                publish(request, Success(fileList.toList()))
             } catch (e: Exception) {
-                // TODO: Retrieval of previous value is racy.
-                postValue(Failure(valueCompat.value, e))
+                publish(request, Failure(fileList.toList(), e))
             }
         }
     }
 
+    private fun publish(request: Long, result: Stateful<List<FileItem>>) {
+        mainHandler.post {
+            if (!closed && request == generation) value = result
+        }
+    }
+
     override fun close() {
+        closed = true
+        ++generation
         future?.cancel(true)
     }
 
