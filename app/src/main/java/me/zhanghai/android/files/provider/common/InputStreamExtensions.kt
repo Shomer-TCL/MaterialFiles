@@ -21,7 +21,13 @@ fun InputStream.copyTo(
     var lastProgressMillis = System.currentTimeMillis()
     var copiedSize = 0L
     while (true) {
-        val readSize = read(buffer)
+        throwIfInterrupted()
+        var readSize = read(buffer)
+        if (readSize == 0) {
+            val byte = read()
+            readSize = if (byte == -1) -1 else 1
+            if (readSize == 1) buffer[0] = byte.toByte()
+        }
         if (readSize == -1) {
             break
         }
@@ -40,13 +46,23 @@ fun InputStream.copyTo(
 
 @Throws(IOException::class)
 fun InputStream.readFully(buffer: ByteArray, offset: Int, length: Int): Int {
+    if (offset < 0 || length < 0 || offset > buffer.size - length) {
+        throw IndexOutOfBoundsException()
+    }
     var totalReadSize = 0
     while (totalReadSize < length) {
         val readSize = read(buffer, offset + totalReadSize, length - totalReadSize)
         if (readSize == -1) {
             break
         }
-        totalReadSize += readSize
+        if (readSize == 0) {
+            val byte = read()
+            if (byte == -1) break
+            buffer[offset + totalReadSize] = byte.toByte()
+            totalReadSize++
+        } else {
+            totalReadSize += readSize
+        }
     }
     return totalReadSize
 }
