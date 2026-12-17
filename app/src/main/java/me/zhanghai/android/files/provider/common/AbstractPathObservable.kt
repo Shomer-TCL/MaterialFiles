@@ -20,7 +20,7 @@ abstract class AbstractPathObservable(private val intervalMillis: Long) : PathOb
     override fun addObserver(observer: () -> Unit) {
         synchronized(lock) {
             ensureOpenLocked()
-            observers[observer] = ThrottledRunnable(handler, intervalMillis, observer)
+            observers.getOrPut(observer) { ThrottledRunnable(handler, intervalMillis, observer) }
         }
     }
 
@@ -53,8 +53,8 @@ abstract class AbstractPathObservable(private val intervalMillis: Long) : PathOb
             }
             observers.values.forEach { it.cancel() }
             observers.clear()
-            onCloseLocked()
             isClosed = true
+            onCloseLocked()
         }
     }
 
