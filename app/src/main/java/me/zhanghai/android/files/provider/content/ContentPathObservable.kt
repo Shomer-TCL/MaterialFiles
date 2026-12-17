@@ -13,7 +13,7 @@ import me.zhanghai.android.files.provider.content.resolver.Resolver
 import me.zhanghai.android.files.provider.content.resolver.ResolverException
 
 internal class ContentPathObservable(
-    uri: Uri,
+    private val uri: Uri,
     intervalMillis: Long
 ) : AbstractPathObservable(intervalMillis) {
     private val cursor: Cursor
@@ -32,11 +32,25 @@ internal class ContentPathObservable(
         } catch (e: ResolverException) {
             throw e.toFileSystemException(uri.toString())
         }
-        cursor.registerContentObserver(contentObserver)
+        try {
+            cursor.registerContentObserver(contentObserver)
+        } catch (e: RuntimeException) {
+            try {
+                cursor.close()
+            } catch (closeException: RuntimeException) {
+                if (closeException !== e) {
+                    e.addSuppressed(closeException)
+                }
+            }
+            throw ResolverException(e).toFileSystemException(uri.toString())
+        }
     }
 
     override fun onCloseLocked() {
-        cursor.unregisterContentObserver(contentObserver)
-        cursor.close()
+        try {
+            cursor.use { it.unregisterContentObserver(contentObserver) }
+        } catch (e: RuntimeException) {
+            throw ResolverException(e).toFileSystemException(uri.toString())
+        }
     }
 }

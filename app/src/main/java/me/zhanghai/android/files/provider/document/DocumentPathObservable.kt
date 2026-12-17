@@ -15,7 +15,7 @@ import me.zhanghai.android.files.provider.content.resolver.ResolverException
 import me.zhanghai.android.files.provider.document.resolver.DocumentResolver
 
 internal class DocumentPathObservable(
-    path: DocumentPath,
+    private val path: DocumentPath,
     intervalMillis: Long
 ) : AbstractPathObservable(intervalMillis) {
     private val cursor: Cursor
@@ -39,12 +39,26 @@ internal class DocumentPathObservable(
         } catch (e: ResolverException) {
             throw e.toFileSystemException(path.toString())
         }
-        cursor.registerContentObserver(contentObserver)
+        try {
+            cursor.registerContentObserver(contentObserver)
+        } catch (e: RuntimeException) {
+            try {
+                cursor.close()
+            } catch (closeException: RuntimeException) {
+                if (closeException !== e) {
+                    e.addSuppressed(closeException)
+                }
+            }
+            throw ResolverException(e).toFileSystemException(path.toString())
+        }
     }
 
     override fun onCloseLocked() {
-        cursor.unregisterContentObserver(contentObserver)
-        cursor.close()
+        try {
+            cursor.use { it.unregisterContentObserver(contentObserver) }
+        } catch (e: RuntimeException) {
+            throw ResolverException(e).toFileSystemException(path.toString())
+        }
     }
 
     private val DocumentPath.observableUri: Uri
