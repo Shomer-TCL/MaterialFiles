@@ -16,6 +16,7 @@ import me.zhanghai.android.files.provider.linux.syscall.Constants
 import me.zhanghai.android.files.provider.linux.syscall.StructTimespec
 import me.zhanghai.android.files.provider.linux.syscall.Syscall
 import me.zhanghai.android.files.provider.linux.syscall.SyscallException
+import me.zhanghai.android.files.util.useWithClose
 import java.io.IOException
 import java.io.InterruptedIOException
 
@@ -68,7 +69,13 @@ internal object LinuxCopyMove {
             } catch (e: SyscallException) {
                 throw e.toFileSystemException(source.toString())
             }
-            try {
+            useWithClose(close = {
+                try {
+                    Syscall.close(sourceFd)
+                } catch (e: SyscallException) {
+                    throw e.toFileSystemException(source.toString())
+                }
+            }) {
                 var targetFlags = (OsConstants.O_WRONLY or OsConstants.O_TRUNC
                     or OsConstants.O_CREAT)
                 if (!copyOptions.replaceExisting) {
@@ -82,51 +89,47 @@ internal object LinuxCopyMove {
                 }
                 var successful = false
                 try {
-                    val progressIntervalMillis = copyOptions.progressIntervalMillis
-                    val progressListener = copyOptions.progressListener
-                    var lastProgressMillis = System.currentTimeMillis()
-                    var copiedSize = 0L
-                    while (true) {
-                        val sentSize = try {
-                            Syscall.sendfile(targetFd, sourceFd, null, SEND_FILE_COUNT.toLong())
+                    useWithClose(close = {
+                        try {
+                            Syscall.close(targetFd)
                         } catch (e: SyscallException) {
-                            throw e.toFileSystemException(source.toString(), target.toString())
+                            throw e.toFileSystemException(target.toString())
                         }
-                        if (sentSize == 0L) {
-                            break
-                        }
-                        copiedSize += sentSize
-                        throwIfInterrupted()
-                        val currentTimeMillis = System.currentTimeMillis()
-                        if (progressListener != null
-                            && currentTimeMillis >= lastProgressMillis + progressIntervalMillis) {
-                            progressListener(copiedSize)
-                            lastProgressMillis = currentTimeMillis
-                            copiedSize = 0
-                        }
-                    }
-                    progressListener?.invoke(copiedSize)
-                    successful = true
-                } finally {
-                    try {
-                        Syscall.close(targetFd)
-                    } catch (e: SyscallException) {
-                        throw e.toFileSystemException(target.toString())
-                    } finally {
-                        if (!successful) {
-                            try {
-                                Syscall.remove(target)
+                    }) {
+                        val progressIntervalMillis = copyOptions.progressIntervalMillis
+                        val progressListener = copyOptions.progressListener
+                        var lastProgressMillis = System.currentTimeMillis()
+                        var copiedSize = 0L
+                        while (true) {
+                            val sentSize = try {
+                                Syscall.sendfile(targetFd, sourceFd, null, SEND_FILE_COUNT.toLong())
                             } catch (e: SyscallException) {
-                                e.printStackTrace()
+                                throw e.toFileSystemException(source.toString(), target.toString())
+                            }
+                            if (sentSize == 0L) {
+                                break
+                            }
+                            copiedSize += sentSize
+                            throwIfInterrupted()
+                            val currentTimeMillis = System.currentTimeMillis()
+                            if (progressListener != null
+                                && currentTimeMillis >= lastProgressMillis + progressIntervalMillis) {
+                                progressListener(copiedSize)
+                                lastProgressMillis = currentTimeMillis
+                                copiedSize = 0
                             }
                         }
+                        progressListener?.invoke(copiedSize)
+                        successful = true
                     }
-                }
-            } finally {
-                try {
-                    Syscall.close(sourceFd)
-                } catch (e: SyscallException) {
-                    throw e.toFileSystemException(source.toString())
+                } finally {
+                    if (!successful) {
+                        try {
+                            Syscall.remove(target)
+                        } catch (e: SyscallException) {
+                            e.printStackTrace()
+                        }
+                    }
                 }
             }
         } else if (OsConstants.S_ISDIR(sourceStat.st_mode)) {

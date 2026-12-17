@@ -18,6 +18,7 @@ import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.sftp.client.Client
 import me.zhanghai.android.files.provider.sftp.client.ClientException
 import me.zhanghai.android.files.util.enumSetOf
+import me.zhanghai.android.files.util.useWithClose
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
@@ -88,7 +89,13 @@ internal object SftpCopyMove {
                 } catch (e: ClientException) {
                     throw e.toFileSystemException(source.toString())
                 }.newInputStream()
-                try {
+                useWithClose(close = {
+                    try {
+                        sourceInputStream.close()
+                    } catch (e: IOException) {
+                        throw ClientException(e).toFileSystemException(source.toString())
+                    }
+                }) {
                     val targetFlags = enumSetOf(OpenMode.WRITE, OpenMode.TRUNC, OpenMode.CREAT)
                     if (!copyOptions.replaceExisting) {
                         targetFlags += OpenMode.EXCL
@@ -100,31 +107,27 @@ internal object SftpCopyMove {
                     }.newOutputStream()
                     var successful = false
                     try {
-                        sourceInputStream.copyTo(
-                            targetOutputStream, copyOptions.progressIntervalMillis,
-                            copyOptions.progressListener
-                        )
-                        successful = true
+                        useWithClose(close = {
+                            try {
+                                targetOutputStream.close()
+                            } catch (e: IOException) {
+                                throw ClientException(e).toFileSystemException(target.toString())
+                            }
+                        }) {
+                            sourceInputStream.copyTo(
+                                targetOutputStream, copyOptions.progressIntervalMillis,
+                                copyOptions.progressListener
+                            )
+                            successful = true
+                        }
                     } finally {
-                        try {
-                            targetOutputStream.close()
-                        } catch (e: IOException) {
-                            throw ClientException(e).toFileSystemException(target.toString())
-                        } finally {
-                            if (!successful) {
-                                try {
-                                    Client.remove(target)
-                                } catch (e: ClientException) {
-                                    e.printStackTrace()
-                                }
+                        if (!successful) {
+                            try {
+                                Client.remove(target)
+                            } catch (e: ClientException) {
+                                e.printStackTrace()
                             }
                         }
-                    }
-                } finally {
-                    try {
-                        sourceInputStream.close()
-                    } catch (e: IOException) {
-                        throw ClientException(e).toFileSystemException(source.toString())
                     }
                 }
             }
