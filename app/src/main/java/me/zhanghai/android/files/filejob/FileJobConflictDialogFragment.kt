@@ -275,8 +275,9 @@ class FileJobConflictDialogFragment : AppCompatDialogFragment() {
         if (isListenerNotified) {
             return
         }
-        args.listener(action, name, isAll)
+        // Claim the response before dispatch: the callback may run synchronously.
         isListenerNotified = true
+        args.listener(action, name, isAll)
     }
 
     companion object {

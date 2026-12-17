@@ -153,8 +153,9 @@ class FileJobErrorDialogFragment : AppCompatDialogFragment() {
         if (isListenerNotified) {
             return
         }
-        args.listener(action, isAll)
+        // Claim the response before dispatch: the callback may run synchronously.
         isListenerNotified = true
+        args.listener(action, isAll)
     }
 
     @Parcelize
