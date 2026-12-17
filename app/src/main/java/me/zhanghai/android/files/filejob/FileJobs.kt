@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.AnyRes
 import androidx.annotation.PluralsRes
@@ -325,9 +326,9 @@ private class ScanInfo {
     }
 
     fun shouldPostNotification(): Boolean {
-        val currentTimeMillis = System.currentTimeMillis()
-        return if (fileCount % 100 == 0
-            || lastNotificationTimeMillis + NOTIFICATION_INTERVAL_MILLIS < currentTimeMillis) {
+        val currentTimeMillis = SystemClock.elapsedRealtime()
+        return if (fileCount % 100 == 0 || lastNotificationTimeMillis == 0L
+            || currentTimeMillis - lastNotificationTimeMillis > NOTIFICATION_INTERVAL_MILLIS) {
             lastNotificationTimeMillis = currentTimeMillis
             true
         } else {
@@ -469,8 +470,9 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
     }
 
     fun shouldPostNotification(): Boolean {
-        val currentTimeMillis = System.currentTimeMillis()
-        return if (lastNotificationTimeMillis + NOTIFICATION_INTERVAL_MILLIS < currentTimeMillis) {
+        val currentTimeMillis = SystemClock.elapsedRealtime()
+        return if (lastNotificationTimeMillis == 0L
+            || currentTimeMillis - lastNotificationTimeMillis > NOTIFICATION_INTERVAL_MILLIS) {
             lastNotificationTimeMillis = currentTimeMillis
             true
         } else {
