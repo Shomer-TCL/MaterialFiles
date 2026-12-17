@@ -31,6 +31,9 @@ internal class ContentFileAttributeView(
             Resolver.getSize(uri)
         } catch (e: ResolverException) {
             throw e.toFileSystemException(path.toString())
+        } catch (e: RuntimeException) {
+            // Cursor operations may fail after a provider has returned the cursor.
+            throw ResolverException(e).toFileSystemException(path.toString())
         } ?: 0
         return ContentFileAttributes.from(mimeType, size, uri)
     }
