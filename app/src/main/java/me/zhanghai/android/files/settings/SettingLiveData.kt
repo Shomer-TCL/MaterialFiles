@@ -64,7 +64,7 @@ abstract class SettingLiveData<T>(
     ): T
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
-        if (key == this.key) {
+        if (key == null || key == this.key) {
             loadValue()
         }
     }

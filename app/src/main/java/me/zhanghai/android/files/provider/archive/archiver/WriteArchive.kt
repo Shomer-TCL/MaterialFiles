@@ -139,14 +139,22 @@ class WriteArchive @Throws(ArchiveException::class) constructor(
         override fun write(b: Int) {
             oneByteBuffer.clear()
             oneByteBuffer.put(b.toByte())
-            Archive.writeData(archive, oneByteBuffer)
+            oneByteBuffer.flip()
+            writeRemaining(oneByteBuffer)
         }
 
         @Throws(IOException::class)
         override fun write(b: ByteArray, off: Int, len: Int) {
-            val buffer = ByteBuffer.wrap(b, off, len)
+            writeRemaining(ByteBuffer.wrap(b, off, len))
+        }
+
+        private fun writeRemaining(buffer: ByteBuffer) {
             while (buffer.hasRemaining()) {
+                val position = buffer.position()
                 Archive.writeData(archive, buffer)
+                if (buffer.position() == position) {
+                    throw IOException("Archive write made no progress")
+                }
             }
         }
     }

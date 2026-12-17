@@ -190,12 +190,7 @@ object ArchiveReader {
         private val closeable: Closeable
     ) : Closeable {
         override fun close() {
-            @Suppress("ConvertTryFinallyToUseCall")
-            try {
-                archive.close()
-            } finally {
-                closeable.close()
-            }
+            closeable.use { archive.close() }
         }
     }
 
@@ -205,9 +200,7 @@ object ArchiveReader {
     ) : DelegateInputStream(inputStream) {
         @Throws(IOException::class)
         override fun close() {
-            super.close()
-
-            closeable.close()
+            closeable.use { super.close() }
         }
     }
 }

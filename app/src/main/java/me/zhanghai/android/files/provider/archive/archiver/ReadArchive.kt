@@ -232,22 +232,22 @@ class ReadArchive : Closeable {
 
         @Throws(IOException::class)
         override fun read(): Int {
-            read(oneByteBuffer)
-            return if (oneByteBuffer.hasRemaining()) oneByteBuffer.get().toUByte().toInt() else -1
+            oneByteBuffer.clear()
+            return if (read(oneByteBuffer) == -1) -1 else oneByteBuffer.get(0).toUByte().toInt()
         }
 
         @Throws(IOException::class)
         override fun read(b: ByteArray, off: Int, len: Int): Int {
-            val buffer = ByteBuffer.wrap(b, off, len)
-            read(buffer)
-            return if (buffer.hasRemaining()) buffer.remaining() else -1
+            return read(ByteBuffer.wrap(b, off, len))
         }
 
         @Throws(IOException::class)
-        private fun read(buffer: ByteBuffer) {
-            buffer.clear()
+        private fun read(buffer: ByteBuffer): Int {
+            if (!buffer.hasRemaining()) return 0
+            val position = buffer.position()
             Archive.readData(archive, buffer)
-            buffer.flip()
+            val count = buffer.position() - position
+            return if (count > 0) count else -1
         }
     }
 }
