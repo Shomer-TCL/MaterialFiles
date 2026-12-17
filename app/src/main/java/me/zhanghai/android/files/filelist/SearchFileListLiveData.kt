@@ -18,6 +18,7 @@ import me.zhanghai.android.files.util.Loading
 import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 
@@ -44,8 +45,11 @@ class SearchFileListLiveData(
             try {
                 path.search(query, INTERVAL_MILLIS) { paths: List<Path> ->
                     for (path in paths) {
+                        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
                         val fileItem = try {
                             path.loadFileItem()
+                        } catch (e: InterruptedIOException) {
+                            throw e
                         } catch (e: IOException) {
                             e.printStackTrace()
                             // TODO: Support file without information.
