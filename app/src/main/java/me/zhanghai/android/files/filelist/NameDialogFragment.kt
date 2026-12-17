@@ -24,6 +24,7 @@ import me.zhanghai.android.files.util.setOnEditorConfirmActionListener
 
 abstract class NameDialogFragment : AppCompatDialogFragment() {
     private lateinit var _binding: Binding
+    private var isSubmissionAccepted = false
     protected open val binding: Binding
         get() = _binding
 
@@ -66,10 +67,14 @@ abstract class NameDialogFragment : AppCompatDialogFragment() {
         Binding.inflate(inflater)
 
     private fun onOk() {
+        if (isSubmissionAccepted || !isAdded || dialog?.isShowing != true) {
+            return
+        }
         val name = name
         if (!isNameValid(name)) {
             return
         }
+        isSubmissionAccepted = true
         onOk(name)
         dismiss()
     }
