@@ -168,7 +168,7 @@ class EditSftpServerFragment : Fragment() {
     private fun updateNamePlaceholder() {
         val host = binding.hostEdit.text.toString().takeIfNotEmpty()
         val port = binding.portEdit.text.toString().takeIfNotEmpty()?.toIntOrNull()
-            ?: Authority.DEFAULT_PORT
+            ?.takeIf { it in 1..65535 } ?: Authority.DEFAULT_PORT
         val path = binding.pathEdit.text.toString().trim()
         val username = binding.usernameEdit.text.toString()
         binding.nameLayout.placeholderText = if (host != null) {
@@ -294,7 +294,11 @@ class EditSftpServerFragment : Fragment() {
             }
         }
         val port = binding.portEdit.text.toString().takeIfNotEmpty()
-            .let { if (it != null) it.toIntOrNull() else Authority.DEFAULT_PORT }
+            .let {
+                if (it == null) Authority.DEFAULT_PORT else it.toIntOrNull()?.takeIf { port ->
+                    port in 1..65535
+                }
+            }
         if (port == null) {
             binding.portLayout.error = getString(R.string.storage_edit_sftp_server_port_error_invalid)
             if (errorEdit == null) {

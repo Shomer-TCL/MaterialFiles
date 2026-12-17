@@ -66,7 +66,7 @@ class EditSftpServerViewModel : ViewModel() {
                     try {
                         val path = server.path
                         path.fileSystem.use {
-                            path.newDirectoryStream().toList()
+                            path.newDirectoryStream().use { it.toList() }
                         }
                     } finally {
                         SftpServerAuthenticator.removeTransientServer(server)
