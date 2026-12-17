@@ -111,7 +111,15 @@ class FileJobService : Service() {
                 instance.startJob(job)
             } else {
                 pendingJobs.add(job)
-                context.startService(Intent(context, FileJobService::class.java))
+                try {
+                    checkNotNull(context.startService(Intent(context, FileJobService::class.java))) {
+                        "Could not start file job service"
+                    }
+                } catch (e: RuntimeException) {
+                    // A rejected request must not run on a later, unrelated service start.
+                    pendingJobs.remove(job)
+                    throw e
+                }
             }
         }
 
@@ -196,7 +204,7 @@ class FileJobService : Service() {
 
         @MainThread
         fun cancelJob(id: Int) {
-            pendingJobs.removeFirst { it.id == id }
+            pendingJobs.removeFirst { it.id == id }?.onCanceledBeforeRun()
             instance?.cancelJob(id)
         }
     }

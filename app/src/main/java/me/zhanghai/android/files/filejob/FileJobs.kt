@@ -2244,9 +2244,16 @@ class WriteFileJob(
         try {
             successful = write(file, content)
         } finally {
-            val result = successful
-            listener?.let { mainExecutor.execute { it(result) } }
+            notifyResult(successful)
         }
+    }
+
+    override fun onCanceledBeforeRun() {
+        notifyResult(false)
+    }
+
+    private fun notifyResult(successful: Boolean) {
+        listener?.let { mainExecutor.execute { it(successful) } }
     }
 }
 

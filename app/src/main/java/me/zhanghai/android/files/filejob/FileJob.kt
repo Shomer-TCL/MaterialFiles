@@ -32,6 +32,8 @@ abstract class FileJob {
         }
     }
 
+    internal open fun onCanceledBeforeRun() = Unit
+
     @Throws(IOException::class)
     protected abstract fun run()
 }

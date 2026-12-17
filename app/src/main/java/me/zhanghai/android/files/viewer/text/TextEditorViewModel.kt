@@ -150,7 +150,7 @@ class TextEditorViewModel(file: Path) : ViewModel() {
             val bytes = withContext(Dispatchers.Default) {
                 text.toByteArray(encoding.value)
             }
-            FileJobService.write(path, bytes, context) { successful ->
+            val onResult: (Boolean) -> Unit = { successful ->
                 if (successful) {
                     loadJob?.cancel()?.also { loadJob = null }
                     reloadJob?.cancel()?.also { reloadJob = null }
@@ -163,6 +163,11 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                     // need a non-null value here.
                     ActionState.Error(argument, Throwable())
                 }
+            }
+            try {
+                FileJobService.write(path, bytes, context, onResult)
+            } catch (e: RuntimeException) {
+                _writeFileState.value = ActionState.Error(argument, e)
             }
         }
     }
