@@ -5,15 +5,17 @@
 
 package me.zhanghai.android.files.storage
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.DocumentTreeUri
 import me.zhanghai.android.files.file.asDocumentTreeUriOrNull
 import me.zhanghai.android.files.file.takePersistablePermission
 import me.zhanghai.android.files.util.finish
-import me.zhanghai.android.files.util.launchSafe
+import me.zhanghai.android.files.util.showToast
 
 class AddDocumentTreeFragment : Fragment() {
     private val openDocumentTreeLauncher = registerForActivityResult(
@@ -24,7 +26,12 @@ class AddDocumentTreeFragment : Fragment() {
         super.onActivityCreated(savedInstanceState)
 
         if (savedInstanceState == null) {
-            openDocumentTreeLauncher.launchSafe(null, this)
+            try {
+                openDocumentTreeLauncher.launch(null)
+            } catch (e: ActivityNotFoundException) {
+                showToast(R.string.activity_not_found)
+                finish()
+            }
         }
     }
 
@@ -37,7 +44,10 @@ class AddDocumentTreeFragment : Fragment() {
     }
 
     private fun addDocumentTree(treeUri: DocumentTreeUri) {
-        treeUri.takePersistablePermission()
+        if (!treeUri.takePersistablePermission()) {
+            showToast(R.string.storage_add_storage_document_tree_permission_failed)
+            return
+        }
         val documentTree = DocumentTree(null, null, treeUri)
         Storages.addOrReplace(documentTree)
     }

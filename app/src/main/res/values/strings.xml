@@ -539,6 +539,7 @@
     <string name="storage_add_storage_android_data" translatable="false">Android/data</string>
     <string name="storage_add_storage_android_obb" translatable="false">Android/obb</string>
     <string name="storage_add_storage_document_tree">External storage</string>
+    <string name="storage_add_storage_document_tree_permission_failed">Could not keep access to this folder.</string>
     <string name="storage_add_storage_ftp_server">FTP server</string>
     <string name="storage_add_storage_sftp_server">SFTP server</string>
     <string name="storage_add_storage_smb_server">SMB server</string>
