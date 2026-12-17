@@ -98,8 +98,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
             currentCoroutineContext().ensureActive()
             _bytesState.value = DataState.Success(bytes)
         } catch (e: CancellationException) {
-            e.printStackTrace()
+            throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             _bytesState.value = _bytesState.value.toError(e)
         }
     }
@@ -124,8 +125,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                                 currentCoroutineContext().ensureActive()
                                 _textState.value = DataState.Success(text)
                             } catch (e: CancellationException) {
-                                e.printStackTrace()
+                                throw e
                             } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive()
                                 _textState.value = _textState.value.toError(e)
                             }
                         }
@@ -137,6 +139,12 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     }
 
     val isTextChanged = MutableStateFlow(false)
+    private var textEditRevision = 0L
+
+    fun markTextEdited() {
+        ++textEditRevision
+        isTextChanged.value = true
+    }
 
     private val _writeFileState =
         MutableStateFlow<ActionState<Pair<Path, String>, Unit>>(ActionState.Ready())
@@ -144,17 +152,24 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     fun writeFile(path: Path, text: String, context: Context) {
         viewModelScope.launch {
-            check(_writeFileState.value.isReady)
+            if (!_writeFileState.value.isReady || _textState.value !is DataState.Success) {
+                return@launch
+            }
             val argument = path to text
+            val savedRevision = textEditRevision
+            val savedEncoding = encoding.value
             _writeFileState.value = ActionState.Running(argument)
             val bytes = withContext(Dispatchers.Default) {
-                text.toByteArray(encoding.value)
+                text.toByteArray(savedEncoding)
             }
             val onResult: (Boolean) -> Unit = { successful ->
                 if (successful) {
                     loadJob?.cancel()?.also { loadJob = null }
                     reloadJob?.cancel()?.also { reloadJob = null }
                     _bytesState.value = DataState.Success(bytes)
+                    if (textEditRevision == savedRevision) {
+                        isTextChanged.value = false
+                    }
                 }
                 _writeFileState.value = if (successful) {
                     ActionState.Success(argument, Unit)

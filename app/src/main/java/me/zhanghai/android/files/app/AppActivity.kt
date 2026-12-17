@@ -63,8 +63,9 @@ abstract class AppActivity : AppCompatActivity() {
     // Shomer: label bar for the two soft keys, on keypad phones only.
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
+        // Physical Menu keys also use this ownership guard on non-keypad devices.
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(softKeyFocusListener)
         if (isKeypadDevice && SoftKeyBar.install(this)) {
-            window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(softKeyFocusListener)
             updateSoftKeyLabels()
         }
     }
