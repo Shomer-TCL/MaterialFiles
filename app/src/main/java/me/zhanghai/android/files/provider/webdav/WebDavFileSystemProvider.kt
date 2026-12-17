@@ -215,6 +215,9 @@ object WebDavFileSystemProvider : FileSystemProvider(), PathObservableProvider, 
         if (openOptions.write && !openOptions.truncateExisting) {
             throw UnsupportedOperationException("Missing ${StandardOpenOption.TRUNCATE_EXISTING}")
         }
+        if (attributes.isNotEmpty()) {
+            throw UnsupportedOperationException(attributes.contentToString())
+        }
         if (openOptions.write || openOptions.create || openOptions.createNew ||
             openOptions.noFollowLinks) {
             val fileResponse = try {
@@ -240,9 +243,6 @@ object WebDavFileSystemProvider : FileSystemProvider(), PathObservableProvider, 
                     throw e.toFileSystemException(file.toString())
                 }
             }
-        }
-        if (attributes.isNotEmpty()) {
-            throw UnsupportedOperationException(attributes.contentToString())
         }
         try {
             return Client.openByteChannel(file, openOptions.append)
