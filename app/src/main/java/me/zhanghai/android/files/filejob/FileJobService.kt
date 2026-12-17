@@ -31,6 +31,7 @@ class FileJobService : Service() {
     private val executorService = Executors.newCachedThreadPool()
 
     private val runningJobs = mutableMapOf<FileJob, Future<*>>()
+    private val startedJobs = mutableSetOf<FileJob>()
 
     override fun onCreate() {
         super.onCreate()
@@ -55,10 +56,17 @@ class FileJobService : Service() {
         // Synchronize on runningJobs to prevent a job from removing itself before being added.
         synchronized(runningJobs) {
             val future = executorService.submit {
+                synchronized(runningJobs) {
+                    if (job !in runningJobs) {
+                        return@submit
+                    }
+                    startedJobs.add(job)
+                }
                 try {
                     job.runOn(this)
                 } finally {
                     synchronized(runningJobs) {
+                        startedJobs.remove(job)
                         runningJobs.remove(job)
                         updateWakeWifiLockLocked()
                     }
@@ -70,10 +78,21 @@ class FileJobService : Service() {
     }
 
     private fun cancelJob(id: Int) {
-        synchronized(runningJobs) {
-            runningJobs.removeFirst { it.key.id == id }?.value?.cancel(true)
+        val canceledBeforeRun = synchronized(runningJobs) {
+            val job = runningJobs.keys.firstOrNull { it.id == id } ?: return
+            val canceledBeforeRun = cancelJobLocked(job)
             updateWakeWifiLockLocked()
+            if (canceledBeforeRun) job else null
         }
+        canceledBeforeRun?.onCanceledBeforeRun()
+    }
+
+    private fun cancelJobLocked(job: FileJob): Boolean {
+        runningJobs.getValue(job).cancel(true)
+        // A running job still owns the lock until its worker leaves the finally block.
+        if (job in startedJobs) return false
+        runningJobs.remove(job)
+        return true
     }
 
     override fun onDestroy() {
@@ -81,12 +100,13 @@ class FileJobService : Service() {
 
         instance = null
 
-        synchronized(runningJobs) {
-            while (runningJobs.isNotEmpty()) {
-                runningJobs.removeFirst().value.cancel(true)
-            }
+        val canceledBeforeRun = synchronized(runningJobs) {
+            val canceled = runningJobs.keys.toList().filter { cancelJobLocked(it) }
             updateWakeWifiLockLocked()
+            canceled
         }
+        executorService.shutdown()
+        canceledBeforeRun.forEach { it.onCanceledBeforeRun() }
     }
 
     // Synchronize on runningJobs to avoid the potential race condition that the lock is
