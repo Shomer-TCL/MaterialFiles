@@ -43,10 +43,11 @@ class SettingsActivity : AppActivity(), OnThemeChangedListener, OnNightModeChang
     }
 
     fun setApplicationLocalesPre33(locales: LocaleListCompat) {
-        // HACK: Prevent this activity from being recreated due to locale change.
-        delegate.onDestroy()
-        AppCompatDelegate.setApplicationLocales(locales)
-        restart()
+        restart {
+            // HACK: Prevent this activity from being recreated due to locale change.
+            delegate.onDestroy()
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
     }
 
     override fun onThemeChanged(@StyleRes theme: Int) {
@@ -63,11 +64,12 @@ class SettingsActivity : AppActivity(), OnThemeChangedListener, OnNightModeChang
         restart()
     }
 
-    private fun restart() {
+    private fun restart(beforeRestart: () -> Unit = {}) {
         if (isRestarting || isFinishing) {
             return
         }
         isRestarting = true
+        beforeRestart()
         val savedInstanceState = Bundle().apply {
             onSaveInstanceState(this)
         }
