@@ -61,17 +61,21 @@ internal class SmbWatchService : AbstractWatchService<SmbWatchKey>() {
     }
 
     private fun removeNotifier(notifier: Notifier) {
-        synchronized(notifiers) { notifiers -= notifier.key.watchable() }
+        synchronized(notifiers) {
+            val path = notifier.key.watchable()
+            if (notifiers[path] === notifier) notifiers.remove(path)
+        }
     }
 
     override fun cancel(key: SmbWatchKey) {
-        val notifier = synchronized(notifiers) { notifiers.remove(key.watchable())!! }
-        notifier.interrupt()
-        try {
-            notifier.join()
-        } catch (e: InterruptedException) {
-            e.printStackTrace()
+        val notifier = synchronized(notifiers) {
+            val path = key.watchable()
+            val current = notifiers[path]
+            if (current?.key === key) notifiers.remove(path) else null
         }
+        key.setInvalid()
+        // AbstractWatchKey.cancel() holds the key lock, which the notifier needs on exit.
+        notifier?.interrupt()
     }
 
     @Throws(IOException::class)
@@ -114,7 +118,12 @@ internal class SmbWatchService : AbstractWatchService<SmbWatchKey>() {
             isDaemon = true
             try {
                 directory = Client.openDirectoryForChangeNotification(path)
-                future = Client.requestDirectoryChangeNotification(directory, COMPLETION_FILTER)
+                future = try {
+                    Client.requestDirectoryChangeNotification(directory, COMPLETION_FILTER)
+                } catch (e: Exception) {
+                    directory.closeSafe()
+                    throw e
+                }
             } catch (e: ClientException) {
                 throw e.toFileSystemException(path.toString())
             }
