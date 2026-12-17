@@ -150,32 +150,31 @@ class LocaleConfigCompat(context: Context) {
         }
 
         private fun parseLocaleConfig(parser: XmlResourceParser): LocaleListCompat {
+            while (parser.eventType != XmlPullParser.START_TAG
+                && parser.eventType != XmlPullParser.END_DOCUMENT) {
+                parser.next()
+            }
+            check(parser.eventType == XmlPullParser.START_TAG && parser.name == TAG_LOCALE_CONFIG) {
+                "Expected a locale-config root element"
+            }
+
             val localeNames = mutableSetOf<String>()
-            do {
-                if (parser.eventType != XmlPullParser.START_TAG) {
+            while (true) {
+                val type = parser.next()
+                if (type == XmlPullParser.END_TAG) {
+                    break
+                }
+                check(type != XmlPullParser.END_DOCUMENT) { "Unclosed locale-config element" }
+                if (type != XmlPullParser.START_TAG) {
                     continue
                 }
-                if (parser.name != TAG_LOCALE_CONFIG) {
-                    parser.skipCurrentTag()
-                    continue
+                if (parser.name == TAG_LOCALE) {
+                    val name = parser.getAttributeValue(NAMESPACE_ANDROID, ATTR_NAME)
+                    check(!name.isNullOrBlank()) { "Expected a nonblank locale android:name" }
+                    localeNames += name
                 }
-                while (true) {
-                    val type = parser.next()
-                    if (type == XmlPullParser.END_TAG) {
-                        break
-                    }
-                    check(type != XmlPullParser.END_DOCUMENT) { "Unclosed locale-config element" }
-                    if (type != XmlPullParser.START_TAG) {
-                        continue
-                    }
-                    if (parser.name != TAG_LOCALE) {
-                        parser.skipCurrentTag()
-                        continue
-                    }
-                    localeNames += parser.getAttributeValue(NAMESPACE_ANDROID, ATTR_NAME)
-                    parser.skipCurrentTag()
-                }
-            } while (parser.next() != XmlPullParser.END_DOCUMENT)
+                parser.skipCurrentTag()
+            }
             return LocaleListCompat.forLanguageTags(localeNames.joinToString(","))
         }
 
