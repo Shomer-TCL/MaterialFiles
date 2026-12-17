@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.filejob.FileJobService
-import me.zhanghai.android.files.provider.common.readAllBytes
+import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.util.ActionState
 import me.zhanghai.android.files.util.DataState
@@ -32,6 +32,7 @@ import me.zhanghai.android.files.util.isFinished
 import me.zhanghai.android.files.util.isReady
 import me.zhanghai.android.files.util.toError
 import me.zhanghai.android.files.util.toLoading
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
@@ -80,7 +81,19 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 if (size > MAX_FILE_SIZE) {
                     throw IOException("File size $size is too large")
                 }
-                file.readAllBytes()
+                val output = ByteArrayOutputStream()
+                file.newInputStream().use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val remaining = MAX_FILE_SIZE - output.size()
+                        val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining + 1).toInt())
+                        if (count < 0) break
+                        if (count == 0) throw IOException("File read made no progress")
+                        if (count > remaining) throw IOException("File is too large")
+                        output.write(buffer, 0, count)
+                    }
+                }
+                output.toByteArray()
             }
             currentCoroutineContext().ensureActive()
             _bytesState.value = DataState.Success(bytes)
