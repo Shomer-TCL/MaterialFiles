@@ -129,7 +129,9 @@ abstract class AppActivity : AppCompatActivity() {
         when (event.keyCode) {
             KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_RIGHT -> {
                 when (event.action) {
-                    KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                    KeyEvent.ACTION_DOWN -> if (event.isCanceled) {
+                        softKeyPress = null
+                    } else if (event.repeatCount == 0) {
                         softKeyPress = SoftKeyPress(
                             event.keyCode, event.deviceId, event.downTime, currentFocus
                         )
@@ -151,6 +153,10 @@ abstract class AppActivity : AppCompatActivity() {
                 }
                 return true
             }
+        }
+        // A different physical press breaks ownership even when focus stays on the same view.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            softKeyPress = null
         }
         // Shomer: one row per Up/Down in lists (see Dpad.stepList); everything else as before.
         if (Dpad.stepList(this, event)) {
