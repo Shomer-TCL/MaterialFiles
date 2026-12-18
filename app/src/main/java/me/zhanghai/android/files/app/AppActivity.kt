@@ -154,15 +154,19 @@ abstract class AppActivity : AppCompatActivity() {
                 return true
             }
         }
-        // A different physical press breaks ownership even when focus stays on the same view.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            softKeyPress = null
-        }
+        disarmSoftKeyOnOtherKeyDown(event)
         // Shomer: one row per Up/Down in lists (see Dpad.stepList); everything else as before.
         if (Dpad.stepList(this, event)) {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    protected fun disarmSoftKeyOnOtherKeyDown(event: KeyEvent) {
+        // A different physical press breaks ownership even when focus stays on the same view.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            softKeyPress = null
+        }
     }
 
     protected open fun onSoftLeftKey() {
