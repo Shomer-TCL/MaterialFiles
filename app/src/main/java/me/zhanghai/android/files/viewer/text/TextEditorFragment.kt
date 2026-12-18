@@ -285,8 +285,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 showToast(R.string.text_editor_save_success)
                 viewModel.finishWritingFile()
             }
-            // The error will be toasted by service so we should never show it in UI.
-            is ActionState.Error -> viewModel.finishWritingFile()
+            is ActionState.Error -> {
+                if (state.throwable !== TextEditorViewModel.WriteJobDidNotComplete) {
+                    showToast(R.string.file_job_write_error_title)
+                }
+                viewModel.finishWritingFile()
+            }
         }
     }
 

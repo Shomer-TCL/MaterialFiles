@@ -174,9 +174,8 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 _writeFileState.value = if (successful) {
                     ActionState.Success(argument, Unit)
                 } else {
-                    // The error will be toasted by service so we should never show it in UI, but we
-                    // need a non-null value here.
-                    ActionState.Error(argument, Throwable())
+                    // The job owns admitted failures and cancellation feedback.
+                    ActionState.Error(argument, WriteJobDidNotComplete)
                 }
             }
             try {
@@ -205,6 +204,8 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         editTextSavedState = null
         return savedState
     }
+
+    internal object WriteJobDidNotComplete : Throwable()
 
     companion object {
         private const val MAX_FILE_SIZE = 1024 * 1024.toLong()
