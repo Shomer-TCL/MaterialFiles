@@ -25,6 +25,8 @@ import java.util.concurrent.Future
 class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List<FileItem>>>() {
     private var future: Future<Unit>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    // Main thread owns generation changes; workers read it to stop superseded scans.
+    @Volatile
     private var generation = 0L
     private var closed = false
 
@@ -45,10 +47,16 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
         future?.cancel(true)
         value = Loading(previous)
         future = (AsyncTask.THREAD_POOL_EXECUTOR as ExecutorService).submit<Unit> {
+            if (request != generation) return@submit
             val value = try {
                 path.newDirectoryStream().use { directoryStream ->
+                    if (request != generation) return@submit
                     val fileList = mutableListOf<FileItem>()
-                    for (path in directoryStream) {
+                    val iterator = directoryStream.iterator()
+                    while (request == generation && iterator.hasNext()) {
+                        if (request != generation) return@submit
+                        val path = iterator.next()
+                        if (request != generation) return@submit
                         try {
                             fileList.add(path.loadFileItem())
                         } catch (e: DirectoryIteratorException) {
@@ -59,6 +67,7 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
                             e.printStackTrace()
                         }
                     }
+                    if (request != generation) return@submit
                     Success(fileList as List<FileItem>)
                 }
             } catch (e: Exception) {
