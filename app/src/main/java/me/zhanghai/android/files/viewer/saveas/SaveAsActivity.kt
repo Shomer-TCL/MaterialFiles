@@ -54,7 +54,12 @@ class SaveAsActivity : AppActivity() {
             finish()
             return
         }
-        FileJobService.save(source, result, this)
+        try {
+            FileJobService.save(source, result, this)
+        } catch (_: RuntimeException) {
+            // Admission failed before a file job could report an error.
+            showToast(R.string.save_as_error)
+        }
         finish()
     }
 }
