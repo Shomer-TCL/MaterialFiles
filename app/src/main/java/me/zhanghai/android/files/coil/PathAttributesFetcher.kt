@@ -21,6 +21,7 @@ import coil.request.Options
 import coil.size.Dimension
 import java8.nio.file.Path
 import java8.nio.file.attribute.BasicFileAttributes
+import kotlinx.coroutines.CancellationException
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.compat.use
 import me.zhanghai.android.files.file.MimeType
@@ -109,6 +110,8 @@ class PathAttributesFetcher(
             mimeType.isApk && path.isGetPackageArchiveInfoCompatible -> {
                 try {
                     return appIconFetcherFactory.create(path, options, imageLoader).fetch()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -126,6 +129,8 @@ class PathAttributesFetcher(
                         retriever.setDataSource(path)
                         retriever.embeddedPicture
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                     null
@@ -140,6 +145,8 @@ class PathAttributesFetcher(
                 if (mimeType.isVideo) {
                     try {
                         return videoFrameFetcherFactory.create(path, options, imageLoader).fetch()
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
@@ -148,6 +155,8 @@ class PathAttributesFetcher(
             mimeType.isPdf && (path.isLinuxPath || path.isDocumentPath) -> {
                 try {
                     return pdfPageFetcherFactory.create(path, options, imageLoader).fetch()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
