@@ -168,7 +168,8 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
         }
 
     private fun confirmDelete() {
-        ConfirmDeleteDialogFragment.show(currentPath, this)
+        val path = currentPath ?: return
+        ConfirmDeleteDialogFragment.show(path, this)
     }
 
     override fun delete(path: Path) {
@@ -197,7 +198,7 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
     }
 
     private fun updateTitle() {
-        val path = currentPath
+        val path = currentPath ?: return
         requireActivity().title = path.fileName.toString()
         val size = paths.size
         binding.toolbar.subtitle = if (size > 1) {
@@ -210,15 +211,19 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
     }
 
     private fun share() {
-        val path = currentPath
+        val path = currentPath ?: return
         val intent = path.fileProviderUri.createSendImageIntent()
             .apply { extraPath = path }
             .withChooser()
         startActivitySafe(intent)
     }
 
-    private val currentPath: Path
-        get() = paths[binding.viewPager.currentItem]
+    private val currentPath: Path?
+        get() {
+            val currentView = view ?: return null
+            if (currentView !== binding.root) return null
+            return paths.getOrNull(binding.viewPager.currentItem)
+        }
 
     // Shomer: keypad support. # zooms in, * zooms out, the D-pad pans while zoomed in and
     // otherwise left/right go to the previous/next image, OK shows or hides the toolbar.
