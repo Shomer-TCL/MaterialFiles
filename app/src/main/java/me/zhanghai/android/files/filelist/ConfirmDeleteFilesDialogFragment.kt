@@ -53,7 +53,8 @@ class ConfirmDeleteFilesDialogFragment : AppCompatDialogFragment() {
 
     companion object {
         fun show(files: FileItemSet, fragment: Fragment) {
-            ConfirmDeleteFilesDialogFragment().putArgs(Args(files)).show(fragment)
+            val selectedFiles = fileItemSetOf().apply { addAll(files) }
+            ConfirmDeleteFilesDialogFragment().putArgs(Args(selectedFiles)).show(fragment)
         }
     }
 

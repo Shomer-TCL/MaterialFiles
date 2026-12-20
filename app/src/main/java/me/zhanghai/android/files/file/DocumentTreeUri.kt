@@ -66,17 +66,25 @@ fun DocumentTreeUri.releasePersistablePermission(): Boolean =
     )
 
 val StorageVolume.documentTreeUri: DocumentTreeUri
+    get() = checkNotNull(documentTreeUriOrNull)
+
+private val StorageVolume.documentTreeUriOrNull: DocumentTreeUri?
     get() {
         val intent = createOpenDocumentTreeIntentCompat()
         val rootUri = intent.getParcelableExtraSafe<Uri>(
             DocumentsContractCompat.EXTRA_INITIAL_URI
-        )!!
+        ) ?: return null
+        val authority = rootUri.authority ?: return null
+        val rootId = try {
+            DocumentsContract.getRootId(rootUri)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
         // @see com.android.externalstorage.ExternalStorageProvider#getDocIdForFile(File)
         // @see com.android.documentsui.picker.ConfirmFragment#onCreateDialog(Bundle)
-        return DocumentsContract.buildTreeDocumentUri(
-            rootUri.authority, "${DocumentsContract.getRootId(rootUri)}:"
-        ).asDocumentTreeUri()
+        return DocumentsContract.buildTreeDocumentUri(authority, "$rootId:")
+            .asDocumentTreeUri()
     }
 
 val DocumentTreeUri.storageVolume: StorageVolume?
-    get() = StorageVolumeListLiveData.valueCompat.find { it.documentTreeUri == this }
+    get() = StorageVolumeListLiveData.valueCompat.find { it.documentTreeUriOrNull == this }

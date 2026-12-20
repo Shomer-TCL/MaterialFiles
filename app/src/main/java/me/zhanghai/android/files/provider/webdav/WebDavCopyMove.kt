@@ -16,6 +16,7 @@ import me.zhanghai.android.files.provider.webdav.client.isDirectory
 import me.zhanghai.android.files.provider.webdav.client.isSymbolicLink
 import me.zhanghai.android.files.provider.webdav.client.lastModifiedTime
 import me.zhanghai.android.files.provider.webdav.client.size
+import me.zhanghai.android.files.util.useWithClose
 import java.io.IOException
 
 internal object WebDavCopyMove {
@@ -66,7 +67,13 @@ internal object WebDavCopyMove {
                 } catch (e: DavException) {
                     throw e.toFileSystemException(source.toString())
                 }
-                try {
+                useWithClose(close = {
+                    try {
+                        sourceInputStream.close()
+                    } catch (e: DavException) {
+                        throw e.toFileSystemException(source.toString())
+                    }
+                }) {
                     val targetOutputStream = try {
                         Client.put(target)
                     } catch (e: DavException) {
@@ -74,31 +81,27 @@ internal object WebDavCopyMove {
                     }
                     var successful = false
                     try {
-                        sourceInputStream.copyTo(
-                            targetOutputStream, copyOptions.progressIntervalMillis,
-                            copyOptions.progressListener
-                        )
-                        successful = true
+                        useWithClose(close = {
+                            try {
+                                targetOutputStream.close()
+                            } catch (e: DavException) {
+                                throw e.toFileSystemException(target.toString())
+                            }
+                        }) {
+                            sourceInputStream.copyTo(
+                                targetOutputStream, copyOptions.progressIntervalMillis,
+                                copyOptions.progressListener
+                            )
+                            successful = true
+                        }
                     } finally {
-                        try {
-                            targetOutputStream.close()
-                        } catch (e: DavException) {
-                            throw e.toFileSystemException(target.toString())
-                        } finally {
-                            if (!successful) {
-                                try {
-                                    Client.delete(target)
-                                } catch (e: DavException) {
-                                    e.printStackTrace()
-                                }
+                        if (!successful) {
+                            try {
+                                Client.delete(target)
+                            } catch (e: DavException) {
+                                e.printStackTrace()
                             }
                         }
-                    }
-                } finally {
-                    try {
-                        sourceInputStream.close()
-                    } catch (e: DavException) {
-                        throw e.toFileSystemException(source.toString())
                     }
                 }
             }

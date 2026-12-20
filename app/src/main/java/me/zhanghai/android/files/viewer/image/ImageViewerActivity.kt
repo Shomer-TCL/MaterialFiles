@@ -35,9 +35,20 @@ class ImageViewerActivity : AppActivity() {
         val fragment = supportFragmentManager.findFragmentById(android.R.id.content)
             as? ImageViewerFragment
         if (fragment != null && fragment.isResumed && fragment.onKeyEvent(event)) {
+            // Viewer-owned keys bypass the common dispatcher but still interrupt a soft-key press.
+            disarmSoftKeyOnOtherKeyDown(event)
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            val fragment = supportFragmentManager.findFragmentById(android.R.id.content)
+                as? ImageViewerFragment
+            fragment?.clearViewerOkPress()
+        }
     }
 
     companion object {

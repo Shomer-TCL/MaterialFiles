@@ -168,7 +168,8 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
         }
 
     private fun confirmDelete() {
-        ConfirmDeleteDialogFragment.show(currentPath, this)
+        val path = currentPath ?: return
+        ConfirmDeleteDialogFragment.show(path, this)
     }
 
     override fun delete(path: Path) {
@@ -197,7 +198,7 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
     }
 
     private fun updateTitle() {
-        val path = currentPath
+        val path = currentPath ?: return
         requireActivity().title = path.fileName.toString()
         val size = paths.size
         binding.toolbar.subtitle = if (size > 1) {
@@ -210,15 +211,19 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
     }
 
     private fun share() {
-        val path = currentPath
+        val path = currentPath ?: return
         val intent = path.fileProviderUri.createSendImageIntent()
             .apply { extraPath = path }
             .withChooser()
         startActivitySafe(intent)
     }
 
-    private val currentPath: Path
-        get() = paths[binding.viewPager.currentItem]
+    private val currentPath: Path?
+        get() {
+            val currentView = view ?: return null
+            if (currentView !== binding.root) return null
+            return paths.getOrNull(binding.viewPager.currentItem)
+        }
 
     // Shomer: keypad support. # zooms in, * zooms out, the D-pad pans while zoomed in and
     // otherwise left/right go to the previous/next image, OK shows or hides the toolbar.
@@ -230,18 +235,30 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
         }
         // Show the toolbar first so that the menu has something to drop down from.
         systemUiHelper.show()
-        binding.toolbar.postDelayed({
-            if (isResumed) {
+        val toolbar = binding.toolbar
+        toolbar.postDelayed({
+            if (isResumed && view === binding.root && binding.toolbar === toolbar
+                && toolbar.hasWindowFocus()
+            ) {
                 requireActivity().openOptionsMenu()
             }
         }, mediumAnimTime.toLong())
         return true
     }
 
-    private var okDownHere = false
+    private var viewerOkPress: KeyEvent? = null
+
+    fun clearViewerOkPress() {
+        viewerOkPress = null
+    }
+
+    override fun onPause() {
+        clearViewerOkPress()
+        super.onPause()
+    }
 
     fun onKeyEvent(event: KeyEvent): Boolean {
-        if (!this::adapter.isInitialized) {
+        if (!this::adapter.isInitialized || view !== binding.root) {
             return false
         }
         val isDown = event.action == KeyEvent.ACTION_DOWN
@@ -287,20 +304,24 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener,
                 return !isSystemUiVisible
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (isSystemUiVisible && !okDownHere) {
+                val down = viewerOkPress
+                if (isSystemUiVisible && down == null) {
                     // Let the focused toolbar button (if any) get the click.
                     return false
                 }
                 // Shomer: act on OK's UP (only for a press whose DOWN came here).
                 if (isDown) {
                     if (event.repeatCount == 0) {
-                        okDownHere = true
+                        viewerOkPress = KeyEvent(event)
                     }
-                } else {
-                    if (okDownHere && !event.isCanceled) {
+                } else if (event.action == KeyEvent.ACTION_UP && down != null
+                    && down.keyCode == event.keyCode && down.deviceId == event.deviceId
+                    && down.downTime == event.downTime
+                ) {
+                    clearViewerOkPress()
+                    if (!event.isCanceled) {
                         systemUiHelper.toggle()
                     }
-                    okDownHere = false
                 }
                 return true
             }

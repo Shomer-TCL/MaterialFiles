@@ -7,6 +7,8 @@ package me.zhanghai.android.files.provider.archive.archiver
 
 import java8.nio.channels.SeekableByteChannel
 import java8.nio.file.Path
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.provider.common.DelegateForceableSeekableByteChannel
 import me.zhanghai.android.files.provider.common.DelegateInputStream
 import me.zhanghai.android.files.provider.common.DelegateNonForceableSeekableByteChannel
@@ -183,19 +185,20 @@ object ArchiveReader {
     }
 
     private val archiveFileNameCharset: Charset
-        get() = Charset.forName(Settings.ARCHIVE_FILE_NAME_ENCODING.valueCompat)
+        get() = try {
+            Charset.forName(Settings.ARCHIVE_FILE_NAME_ENCODING.valueCompat)
+        } catch (e: IllegalArgumentException) {
+            Charset.forName(
+                application.getString(R.string.pref_default_value_archive_file_name_encoding)
+            )
+        }
 
     private class ArchiveCloseable(
         private val archive: ReadArchive,
         private val closeable: Closeable
     ) : Closeable {
         override fun close() {
-            @Suppress("ConvertTryFinallyToUseCall")
-            try {
-                archive.close()
-            } finally {
-                closeable.close()
-            }
+            closeable.use { archive.close() }
         }
     }
 
@@ -205,9 +208,7 @@ object ArchiveReader {
     ) : DelegateInputStream(inputStream) {
         @Throws(IOException::class)
         override fun close() {
-            super.close()
-
-            closeable.close()
+            closeable.use { super.close() }
         }
     }
 }

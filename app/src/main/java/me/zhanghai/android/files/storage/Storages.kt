@@ -24,14 +24,17 @@ object Storages {
 
     fun replace(storage: Storage) {
         val storages = Settings.STORAGES.valueCompat.toMutableList()
-            .apply { this[indexOfFirst { it.id == storage.id }] = storage }
+        val index = storages.indexOfFirst { it.id == storage.id }
+        if (index == -1) return
+        storages[index] = storage
         Settings.STORAGES.putValue(storages)
     }
 
     fun move(fromPosition: Int, toPosition: Int) {
-        val bookmarkDirectories = Settings.STORAGES.valueCompat.toMutableList()
-            .apply { add(toPosition, removeAt(fromPosition)) }
-        Settings.STORAGES.putValue(bookmarkDirectories)
+        val storages = Settings.STORAGES.valueCompat.toMutableList()
+        if (fromPosition !in storages.indices || toPosition !in storages.indices) return
+        storages.add(toPosition, storages.removeAt(fromPosition))
+        Settings.STORAGES.putValue(storages)
     }
 
     fun remove(storage: Storage) {

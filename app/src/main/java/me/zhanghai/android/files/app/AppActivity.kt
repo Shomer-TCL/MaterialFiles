@@ -27,8 +27,22 @@ abstract class AppActivity : AppCompatActivity() {
     // Shomer: whether the options menu has anything to show, for the soft-key label.
     private var hasOptionsMenuItems = false
 
+    private data class SoftKeyPress(
+        val keyCode: Int,
+        val deviceId: Int,
+        val downTime: Long,
+        val focusedView: View?
+    )
+
+    private var softKeyPress: SoftKeyPress? = null
+
     private val softKeyFocusListener =
-        android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, _ -> updateSoftKeyLabels() }
+        android.view.ViewTreeObserver.OnGlobalFocusChangeListener { oldFocus, newFocus ->
+            if (oldFocus !== newFocus) {
+                softKeyPress = null
+            }
+            updateSoftKeyLabels()
+        }
 
     override fun getDelegate(): AppCompatDelegate {
         val delegate = super.getDelegate()
@@ -49,8 +63,9 @@ abstract class AppActivity : AppCompatActivity() {
     // Shomer: label bar for the two soft keys, on keypad phones only.
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
+        // Physical Menu keys also use this ownership guard on non-keypad devices.
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(softKeyFocusListener)
         if (isKeypadDevice && SoftKeyBar.install(this)) {
-            window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(softKeyFocusListener)
             updateSoftKeyLabels()
         }
     }
@@ -58,6 +73,18 @@ abstract class AppActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateSoftKeyLabels()
+    }
+
+    override fun onPause() {
+        softKeyPress = null
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) {
+            softKeyPress = null
+        }
+        super.onWindowFocusChanged(hasFocus)
     }
 
     override fun onDestroy() {
@@ -100,24 +127,46 @@ abstract class AppActivity : AppCompatActivity() {
     // back (which also closes selection mode, the drawer, search, etc.).
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         when (event.keyCode) {
-            KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU -> {
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
-                    onSoftLeftKey()
-                }
-                return true
-            }
-            KeyEvent.KEYCODE_SOFT_RIGHT -> {
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
-                    onSoftRightKey()
+            KeyEvent.KEYCODE_SOFT_LEFT, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_RIGHT -> {
+                when (event.action) {
+                    KeyEvent.ACTION_DOWN -> if (event.isCanceled) {
+                        softKeyPress = null
+                    } else if (event.repeatCount == 0) {
+                        softKeyPress = SoftKeyPress(
+                            event.keyCode, event.deviceId, event.downTime, currentFocus
+                        )
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        val press = softKeyPress
+                        if (press != null && press.keyCode == event.keyCode
+                            && press.deviceId == event.deviceId && press.downTime == event.downTime) {
+                            softKeyPress = null
+                            if (!event.isCanceled && press.focusedView === currentFocus) {
+                                if (event.keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
+                                    onSoftRightKey()
+                                } else {
+                                    onSoftLeftKey()
+                                }
+                            }
+                        }
+                    }
                 }
                 return true
             }
         }
+        disarmSoftKeyOnOtherKeyDown(event)
         // Shomer: one row per Up/Down in lists (see Dpad.stepList); everything else as before.
         if (Dpad.stepList(this, event)) {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    protected fun disarmSoftKeyOnOtherKeyDown(event: KeyEvent) {
+        // A different physical press breaks ownership even when focus stays on the same view.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            softKeyPress = null
+        }
     }
 
     protected open fun onSoftLeftKey() {

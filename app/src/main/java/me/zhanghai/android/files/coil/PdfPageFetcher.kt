@@ -21,6 +21,8 @@ import coil.fetch.Fetcher
 import coil.request.ImageRequest
 import coil.request.Options
 import coil.request.Parameters
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.math.roundToInt
 
 fun ImageRequest.Builder.pdfBackgroundColor(@ColorInt backgroundColor: Int): ImageRequest.Builder =
@@ -41,48 +43,58 @@ class PdfPageFetcher(
     private val options: Options,
     private val openParcelFileDescriptor: () -> ParcelFileDescriptor
 ) : Fetcher {
-    override suspend fun fetch(): FetchResult =
-        openParcelFileDescriptor().use { pfd ->
-            PdfRenderer(pfd).use { renderer ->
-                val pageIndex = options.parameters.pdfPageIndex() ?: 0
-                renderer.openPage(pageIndex).use { page ->
-                    val srcWidth = page.width
-                    check(srcWidth > 0) {
-                        "PDF page $pageIndex width $srcWidth isn't greater than 0"
+    override suspend fun fetch(): FetchResult {
+        var renderedBitmap: android.graphics.Bitmap? = null
+        try {
+            val result = openParcelFileDescriptor().use { pfd ->
+                PdfRenderer(pfd).use { renderer ->
+                    val pageIndex = options.parameters.pdfPageIndex() ?: 0
+                    renderer.openPage(pageIndex).use { page ->
+                        val srcWidth = page.width
+                        check(srcWidth > 0) {
+                            "PDF page $pageIndex width $srcWidth isn't greater than 0"
+                        }
+                        val srcHeight = page.height
+                        check(srcHeight > 0) {
+                            "PDF page $pageIndex height $srcHeight isn't greater than 0"
+                        }
+                        val dstWidth = options.size.widthPx(options.scale) { srcWidth }
+                        val dstHeight = options.size.heightPx(options.scale) { srcHeight }
+                        val rawScale = DecodeUtils.computeSizeMultiplier(
+                            srcWidth = srcWidth,
+                            srcHeight = srcHeight,
+                            dstWidth = dstWidth,
+                            dstHeight = dstHeight,
+                            scale = options.scale
+                        )
+                        val scale = if (options.allowInexactSize) {
+                            rawScale.coerceAtMost(1.0)
+                        } else {
+                            rawScale
+                        }
+                        val width = (scale * srcWidth).roundToInt().coerceAtLeast(1)
+                        val height = (scale * srcHeight).roundToInt().coerceAtLeast(1)
+                        val config = options.config.toSoftware()
+                        val bitmap = createBitmap(width, height, config)
+                        renderedBitmap = bitmap
+                        val backgroundColor = options.parameters.pdfBackgroundColor() ?: Color.WHITE
+                        bitmap.eraseColor(backgroundColor)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        DrawableResult(
+                            drawable = bitmap.toDrawable(options.context.resources),
+                            isSampled = scale < 1.0,
+                            dataSource = DataSource.DISK
+                        )
                     }
-                    val srcHeight = page.height
-                    check(srcWidth > 0) {
-                        "PDF page $pageIndex height $srcHeight isn't greater than 0"
-                    }
-                    val dstWidth = options.size.widthPx(options.scale) { srcWidth }
-                    val dstHeight = options.size.heightPx(options.scale) { srcHeight }
-                    val rawScale = DecodeUtils.computeSizeMultiplier(
-                        srcWidth = srcWidth,
-                        srcHeight = srcHeight,
-                        dstWidth = dstWidth,
-                        dstHeight = dstHeight,
-                        scale = options.scale
-                    )
-                    val scale = if (options.allowInexactSize) {
-                        rawScale.coerceAtMost(1.0)
-                    } else {
-                        rawScale
-                    }
-                    val width = (scale * srcWidth).roundToInt()
-                    val height = (scale * srcHeight).roundToInt()
-                    val config = options.config.toSoftware()
-                    val bitmap = createBitmap(width, height, config)
-                    val backgroundColor = options.parameters.pdfBackgroundColor() ?: Color.WHITE
-                    bitmap.eraseColor(backgroundColor)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    DrawableResult(
-                        drawable = bitmap.toDrawable(options.context.resources),
-                        isSampled = scale < 1.0,
-                        dataSource = DataSource.DISK
-                    )
                 }
             }
+            currentCoroutineContext().ensureActive()
+            return result
+        } catch (failure: Throwable) {
+            renderedBitmap?.recycle()
+            throw failure
         }
+    }
 
     companion object {
         const val PDF_BACKGROUND_COLOR_KEY = "coil#pdf_background_color"

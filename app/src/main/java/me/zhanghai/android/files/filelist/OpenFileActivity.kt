@@ -8,6 +8,7 @@ package me.zhanghai.android.files.filelist
 import android.content.Intent
 import android.os.Bundle
 import java8.nio.file.Path
+import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.file.MimeType
@@ -17,6 +18,7 @@ import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
+import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.startActivitySafe
 
 class OpenFileActivity : AppActivity() {
@@ -34,7 +36,12 @@ class OpenFileActivity : AppActivity() {
 
     private fun openFile(path: Path, mimeType: MimeType) {
         if (path.isArchivePath) {
-            FileJobService.open(path, mimeType, false, this)
+            try {
+                FileJobService.open(path, mimeType, false, this)
+            } catch (_: RuntimeException) {
+                // Admission failed before a file job could report an error.
+                showToast(R.string.file_open_error)
+            }
         } else {
             val intent = path.fileProviderUri.createViewIntent(mimeType)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)

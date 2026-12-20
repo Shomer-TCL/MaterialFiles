@@ -47,6 +47,9 @@ internal class DocumentFileAttributeView(
             }
         } catch (e: ResolverException) {
             throw e.toFileSystemException(path.toString())
+        } catch (e: RuntimeException) {
+            // Cursor operations may fail after a provider has returned the cursor.
+            throw ResolverException(e).toFileSystemException(path.toString())
         }
         return DocumentFileAttributes.from(lastModifiedTimeMillis, mimeType, size, flags, uri)
     }

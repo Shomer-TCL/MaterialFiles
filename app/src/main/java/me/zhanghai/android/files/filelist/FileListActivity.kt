@@ -37,10 +37,13 @@ class FileListActivity : AppActivity() {
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
-        if (fragment.onKeyShortcut(keyCode, event)) {
+        // The initial fragment transaction is asynchronous, and stopped views must not act.
+        if (this::fragment.isInitialized && fragment.isResumed
+            && fragment.onKeyShortcut(keyCode, event)
+        ) {
             return true
         }
-        return super.onKeyUp(keyCode, event)
+        return super.onKeyShortcut(keyCode, event)
     }
 
     companion object {

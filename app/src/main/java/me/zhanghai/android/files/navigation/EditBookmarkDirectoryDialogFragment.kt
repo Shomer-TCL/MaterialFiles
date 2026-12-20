@@ -17,6 +17,7 @@ import kotlinx.parcelize.WriteWith
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.EditBookmarkDirectoryDialogBinding
 import me.zhanghai.android.files.filelist.FileListActivity
+import me.zhanghai.android.files.filelist.name
 import me.zhanghai.android.files.filelist.toUserFriendlyString
 import me.zhanghai.android.files.util.ParcelableArgs
 import me.zhanghai.android.files.util.ParcelableParceler
@@ -51,7 +52,7 @@ class EditBookmarkDirectoryDialogFragment : AppCompatDialogFragment() {
             .apply {
                 binding = EditBookmarkDirectoryDialogBinding.inflate(context.layoutInflater)
                 val bookmarkDirectory = args.bookmarkDirectory
-                binding.nameLayout.placeholderText = bookmarkDirectory.defaultName
+                binding.nameLayout.placeholderText = path.name
                 if (savedInstanceState == null) {
                     binding.nameEdit.setTextWithSelection(bookmarkDirectory.name)
                 }
@@ -79,7 +80,17 @@ class EditBookmarkDirectoryDialogFragment : AppCompatDialogFragment() {
 
     private fun onOpenPathResult(result: Path?) {
         result ?: return
+        val previousDefaultName = path.name
         path = result
+        if (!this::binding.isInitialized) {
+            return
+        }
+        val name = binding.nameEdit.text.toString()
+        val defaultName = path.name
+        binding.nameLayout.placeholderText = defaultName
+        if (name == previousDefaultName) {
+            binding.nameEdit.setTextWithSelection(defaultName)
+        }
         updatePathText()
     }
 

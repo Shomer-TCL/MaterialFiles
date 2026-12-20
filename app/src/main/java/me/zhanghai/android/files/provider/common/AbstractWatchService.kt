@@ -66,10 +66,13 @@ abstract class AbstractWatchService<K : AbstractWatchKey<K, *>> : WatchService {
             if (isClosed) {
                 return
             }
-            onClose()
             isClosed = true
-            queue.clear()
-            queue.offer(KEY_CLOSED)
+            try {
+                onClose()
+            } finally {
+                queue.clear()
+                queue.offer(KEY_CLOSED)
+            }
         }
     }
 

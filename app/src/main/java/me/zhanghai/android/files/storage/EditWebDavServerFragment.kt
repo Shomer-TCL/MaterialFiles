@@ -172,7 +172,7 @@ class EditWebDavServerFragment : Fragment() {
     private fun updateNamePlaceholder() {
         val host = binding.hostEdit.text.toString().takeIfNotEmpty()
         val port = binding.portEdit.text.toString().takeIfNotEmpty()?.toIntOrNull()
-            ?: protocol.defaultPort
+            ?.takeIf { it in 1..65535 } ?: protocol.defaultPort
         val path = binding.pathEdit.text.toString().trim()
         val username = if (authenticationType == AuthenticationType.PASSWORD) {
             binding.usernameEdit.text.toString()
@@ -287,7 +287,11 @@ class EditWebDavServerFragment : Fragment() {
             }
         }
         val port = binding.portEdit.text.toString().takeIfNotEmpty()
-            .let { if (it != null) it.toIntOrNull() else protocol.defaultPort }
+            .let {
+                if (it == null) protocol.defaultPort else it.toIntOrNull()?.takeIf { port ->
+                    port in 1..65535
+                }
+            }
         if (port == null) {
             binding.portLayout.error =
                 getString(R.string.storage_edit_webdav_server_port_error_invalid)

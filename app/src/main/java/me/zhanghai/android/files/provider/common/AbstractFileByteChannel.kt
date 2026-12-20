@@ -216,8 +216,11 @@ abstract class AbstractFileByteChannel(
             val length = destination.remaining().coerceAtMost(buffer.remaining())
             val bufferLimit = buffer.limit()
             buffer.limit(buffer.position() + length)
-            destination.put(buffer)
-            buffer.limit(bufferLimit)
+            try {
+                destination.put(buffer)
+            } finally {
+                buffer.limit(bufferLimit)
+            }
             return length
         }
 

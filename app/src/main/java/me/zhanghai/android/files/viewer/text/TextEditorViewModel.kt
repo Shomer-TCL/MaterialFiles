@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.filejob.FileJobService
-import me.zhanghai.android.files.provider.common.readAllBytes
+import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.util.ActionState
 import me.zhanghai.android.files.util.DataState
@@ -32,6 +32,7 @@ import me.zhanghai.android.files.util.isFinished
 import me.zhanghai.android.files.util.isReady
 import me.zhanghai.android.files.util.toError
 import me.zhanghai.android.files.util.toLoading
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
@@ -80,13 +81,26 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 if (size > MAX_FILE_SIZE) {
                     throw IOException("File size $size is too large")
                 }
-                file.readAllBytes()
+                val output = ByteArrayOutputStream()
+                file.newInputStream().use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val remaining = MAX_FILE_SIZE - output.size()
+                        val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining + 1).toInt())
+                        if (count < 0) break
+                        if (count == 0) throw IOException("File read made no progress")
+                        if (count > remaining) throw IOException("File is too large")
+                        output.write(buffer, 0, count)
+                    }
+                }
+                output.toByteArray()
             }
             currentCoroutineContext().ensureActive()
             _bytesState.value = DataState.Success(bytes)
         } catch (e: CancellationException) {
-            e.printStackTrace()
+            throw e
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             _bytesState.value = _bytesState.value.toError(e)
         }
     }
@@ -111,8 +125,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                                 currentCoroutineContext().ensureActive()
                                 _textState.value = DataState.Success(text)
                             } catch (e: CancellationException) {
-                                e.printStackTrace()
+                                throw e
                             } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive()
                                 _textState.value = _textState.value.toError(e)
                             }
                         }
@@ -124,6 +139,12 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     }
 
     val isTextChanged = MutableStateFlow(false)
+    private var textEditRevision = 0L
+
+    fun markTextEdited() {
+        ++textEditRevision
+        isTextChanged.value = true
+    }
 
     private val _writeFileState =
         MutableStateFlow<ActionState<Pair<Path, String>, Unit>>(ActionState.Ready())
@@ -131,25 +152,36 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     fun writeFile(path: Path, text: String, context: Context) {
         viewModelScope.launch {
-            check(_writeFileState.value.isReady)
+            if (!_writeFileState.value.isReady || _textState.value !is DataState.Success) {
+                return@launch
+            }
             val argument = path to text
+            val savedRevision = textEditRevision
+            val savedEncoding = encoding.value
             _writeFileState.value = ActionState.Running(argument)
             val bytes = withContext(Dispatchers.Default) {
-                text.toByteArray(encoding.value)
+                text.toByteArray(savedEncoding)
             }
-            FileJobService.write(path, bytes, context) { successful ->
+            val onResult: (Boolean) -> Unit = { successful ->
                 if (successful) {
                     loadJob?.cancel()?.also { loadJob = null }
                     reloadJob?.cancel()?.also { reloadJob = null }
                     _bytesState.value = DataState.Success(bytes)
+                    if (textEditRevision == savedRevision) {
+                        isTextChanged.value = false
+                    }
                 }
                 _writeFileState.value = if (successful) {
                     ActionState.Success(argument, Unit)
                 } else {
-                    // The error will be toasted by service so we should never show it in UI, but we
-                    // need a non-null value here.
-                    ActionState.Error(argument, Throwable())
+                    // The job owns admitted failures and cancellation feedback.
+                    ActionState.Error(argument, WriteJobDidNotComplete)
                 }
+            }
+            try {
+                FileJobService.write(path, bytes, context, onResult)
+            } catch (e: RuntimeException) {
+                _writeFileState.value = ActionState.Error(argument, e)
             }
         }
     }
@@ -172,6 +204,8 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         editTextSavedState = null
         return savedState
     }
+
+    internal object WriteJobDidNotComplete : Throwable()
 
     companion object {
         private const val MAX_FILE_SIZE = 1024 * 1024.toLong()

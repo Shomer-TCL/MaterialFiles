@@ -59,8 +59,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         super.onCreate(savedInstanceState)
 
         setHasOptionsMenu(true)
+    }
 
-        lifecycleScope.launchWhenStarted {
+    private fun observeEditor() {
+        viewLifecycleOwner.lifecycleScope.launchWhenStarted {
             onBackPressedCallback = object : OnBackPressedCallback(false) {
                 override fun handleOnBackPressed() {
                     ConfirmCloseDialogFragment.show(this@TextEditorFragment)
@@ -124,8 +126,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             if (viewModel.textState.value !is DataState.Success) {
                 return@doAfterTextChanged
             }
-            viewModel.isTextChanged.value = true
+            viewModel.markTextEdited()
         }
+
+        observeEditor()
 
         // TODO: Request storage permission if not granted.
     }
@@ -133,7 +137,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
 
-        viewModel.setEditTextSavedState(binding.textEdit.onSaveInstanceState())
+        if (this::argsFile.isInitialized && this::binding.isInitialized && view === binding.root) {
+            viewModel.setEditTextSavedState(binding.textEdit.onSaveInstanceState())
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
@@ -150,6 +156,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when {
+            !this::argsFile.isInitialized -> super.onOptionsItemSelected(item)
+            else -> handleEditorMenuItem(item)
+        }
+
+    private fun handleEditorMenuItem(item: MenuItem): Boolean =
         when (item.itemId) {
             R.id.action_save -> {
                 save()
@@ -167,7 +179,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }
 
     fun onSupportNavigateUp(): Boolean {
-        if (onBackPressedCallback.isEnabled) {
+        if (this::onBackPressedCallback.isInitialized && onBackPressedCallback.isEnabled) {
             onBackPressedCallback.handleOnBackPressed()
             return true
         }
@@ -183,7 +195,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun updateEncodingMenuItems() {
-        if (!this::menuBinding.isInitialized) {
+        if (!this::argsFile.isInitialized || !this::menuBinding.isInitialized) {
             return
         }
         val charsetName = viewModel.encoding.value.name()
@@ -194,6 +206,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     private fun onTextStateChanged(state: DataState<String>) {
         updateTitle()
+        updateSaveMenuItem()
+        binding.textEdit.isEnabled = state is DataState.Success
         when (state) {
             is DataState.Loading -> {
                 binding.progress.fadeInUnsafe()
@@ -270,18 +284,22 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             is ActionState.Success -> {
                 showToast(R.string.text_editor_save_success)
                 viewModel.finishWritingFile()
-                viewModel.isTextChanged.value = false
             }
-            // The error will be toasted by service so we should never show it in UI.
-            is ActionState.Error -> viewModel.finishWritingFile()
+            is ActionState.Error -> {
+                if (state.throwable !== TextEditorViewModel.WriteJobDidNotComplete) {
+                    showToast(R.string.file_job_write_error_title)
+                }
+                viewModel.finishWritingFile()
+            }
         }
     }
 
     private fun updateSaveMenuItem() {
-        if (!this::menuBinding.isInitialized) {
+        if (!this::argsFile.isInitialized || !this::menuBinding.isInitialized) {
             return
         }
-        menuBinding.saveItem.isEnabled = viewModel.writeFileState.value.isReady
+        menuBinding.saveItem.isEnabled = viewModel.writeFileState.value.isReady &&
+            viewModel.textState.value is DataState.Success
     }
 
     @Parcelize

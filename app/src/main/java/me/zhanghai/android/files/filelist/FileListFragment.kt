@@ -399,6 +399,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 viewModel.isSearchViewExpanded = false
+                debouncedSearchRunnable.cancel()
                 viewModel.stopSearching()
                 return true
             }
@@ -406,7 +407,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
                 debouncedSearchRunnable.cancel()
-                viewModel.search(query)
+                if (query.isEmpty()) {
+                    viewModel.stopSearching()
+                } else {
+                    viewModel.search(query)
+                }
                 return true
             }
 
@@ -415,7 +420,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     return false
                 }
                 viewModel.searchViewQuery = query
-                debouncedSearchRunnable()
+                if (query.isEmpty()) {
+                    debouncedSearchRunnable.cancel()
+                    viewModel.stopSearching()
+                } else {
+                    debouncedSearchRunnable()
+                }
                 return false
             }
         })

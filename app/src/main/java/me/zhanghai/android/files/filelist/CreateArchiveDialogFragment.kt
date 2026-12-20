@@ -103,7 +103,8 @@ class CreateArchiveDialogFragment : FileNameDialogFragment() {
 
     companion object {
         fun show(files: FileItemSet, fragment: Fragment) {
-            CreateArchiveDialogFragment().putArgs(Args(files)).show(fragment)
+            val selectedFiles = fileItemSetOf().apply { addAll(files) }
+            CreateArchiveDialogFragment().putArgs(Args(selectedFiles)).show(fragment)
         }
     }
 

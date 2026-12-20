@@ -118,17 +118,54 @@ class FlipSoftKeysTest {
         assertEquals(1, bars)
     }
 
-    private fun key(a: Activity, action: Int, code: Int) {
-        val t = SystemClock.uptimeMillis()
-        a.window.callback.dispatchKeyEvent(KeyEvent(t, t, action, code, 0))
+    private fun key(
+        a: Activity,
+        action: Int,
+        code: Int,
+        downTime: Long,
+        repeatCount: Int = 0,
+        deviceId: Int = 0,
+        flags: Int = 0
+    ) {
+        val event = KeyEvent(
+            downTime, SystemClock.uptimeMillis(), action, code, repeatCount, 0, deviceId, 0, flags
+        )
+        assertTrue(a.window.callback.dispatchKeyEvent(event))
     }
 
     @Test fun rightSoftKeyGoesBack() {
         val a = open(AboutActivity::class.java)
-        key(a, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SOFT_RIGHT)
-        assertFalse("not on key down", a.isFinishing)
-        key(a, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SOFT_RIGHT)
-        assertTrue("finished on key up", a.isFinishing)
+        val code = KeyEvent.KEYCODE_SOFT_RIGHT
+        val downTime = SystemClock.uptimeMillis()
+        key(a, KeyEvent.ACTION_DOWN, code, downTime)
+        key(a, KeyEvent.ACTION_DOWN, code, downTime, repeatCount = 1)
+        assertFalse("not on key down or repeat", a.isFinishing)
+        key(a, KeyEvent.ACTION_UP, code, downTime)
+        assertTrue("finished on matching key up", a.isFinishing)
+    }
+
+    @Test fun orphanAndCanceledRightSoftKeyDoNotGoBack() {
+        val a = open(AboutActivity::class.java)
+        val code = KeyEvent.KEYCODE_SOFT_RIGHT
+        val downTime = SystemClock.uptimeMillis()
+        key(a, KeyEvent.ACTION_UP, code, downTime)
+        key(a, KeyEvent.ACTION_DOWN, code, downTime)
+        key(a, KeyEvent.ACTION_UP, code, downTime, deviceId = 1)
+        assertFalse(a.isFinishing)
+        key(a, KeyEvent.ACTION_UP, code, downTime, flags = KeyEvent.FLAG_CANCELED)
+        key(a, KeyEvent.ACTION_UP, code, downTime)
+        assertFalse(a.isFinishing)
+    }
+
+    @Test fun windowFocusLossDisarmsRightSoftKey() {
+        val a = open(AboutActivity::class.java)
+        val code = KeyEvent.KEYCODE_SOFT_RIGHT
+        val downTime = SystemClock.uptimeMillis()
+        key(a, KeyEvent.ACTION_DOWN, code, downTime)
+        a.onWindowFocusChanged(false)
+        a.onWindowFocusChanged(true)
+        key(a, KeyEvent.ACTION_UP, code, downTime)
+        assertFalse(a.isFinishing)
     }
 
     @Test fun leftLabelEmptyWithoutMenu() {

@@ -18,6 +18,7 @@ import me.zhanghai.android.files.compat.ListFormatterCompat
 import me.zhanghai.android.files.navigation.StandardDirectoriesLiveData
 import me.zhanghai.android.files.navigation.StandardDirectory
 import me.zhanghai.android.files.util.createIntent
+import me.zhanghai.android.files.util.startActivitySafe
 
 class StandardDirectoriesPreference : Preference {
     private val observer = Observer<List<StandardDirectory>> { onStandardDirectoriesChanged(it) }
@@ -70,6 +71,6 @@ class StandardDirectoriesPreference : Preference {
     }
 
     override fun onClick() {
-        context.startActivity(StandardDirectoryListActivity::class.createIntent())
+        context.startActivitySafe(StandardDirectoryListActivity::class.createIntent())
     }
 }

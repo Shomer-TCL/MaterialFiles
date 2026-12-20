@@ -27,10 +27,15 @@ Changes for the Shomer ROM:
 - Removed: root access (libsu, Shizuku), installing APKs, Firebase Analytics
   and Crashlytics, the Google Play services check.
 
+## Privacy and network safety
+
+See [Privacy](PRIVACY.md) for what this Shomer build stores and shares, and
+[Security](SECURITY.md) for safe remote access and legacy FTP precautions.
+
 ## Build
 
-JDK 21 and the Android SDK (compileSdk 37, build-tools 37.0.0, NDK as set in
-`app/build.gradle`).
+JDK 21 and the Android SDK (`compileSdk` 37, `compileSdkMinor` 2, build-tools
+37.0.0, and the NDK version set in `app/build.gradle`).
 
 ```sh
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
@@ -43,9 +48,6 @@ Material Files, Copyright (C) 2018 Hai Zhang,
 <https://github.com/zhanghai/MaterialFiles>. The libraries it uses and their
 licenses are listed in the app (About > Licenses,
 `app/src/main/res/raw/licenses.xml`). See [NOTICE](NOTICE).
-
-`PRIVACY.md` and `SECURITY.md` are upstream's and describe upstream's
-Google Play app, not this build.
 
 ## License
 

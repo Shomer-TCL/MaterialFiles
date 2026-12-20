@@ -15,17 +15,18 @@ import me.zhanghai.android.files.provider.common.observe
 import me.zhanghai.android.files.util.closeSafe
 import java.io.Closeable
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 class PathObserver(path: Path, @MainThread onChange: () -> Unit) : Closeable {
     private var pathObservable: PathObservable? = null
 
-    private var closed = false
+    private val closed = AtomicBoolean()
     private val lock = Any()
 
     init {
         AsyncTask.THREAD_POOL_EXECUTOR.execute {
             synchronized(lock) {
-                if (closed) {
+                if (closed.get()) {
                     return@execute
                 }
                 pathObservable = try {
@@ -39,21 +40,23 @@ class PathObserver(path: Path, @MainThread onChange: () -> Unit) : Closeable {
                     return@execute
                 }.apply {
                     val mainHandler = Handler(Looper.getMainLooper())
-                    addObserver { mainHandler.post(onChange) }
+                    addObserver {
+                        mainHandler.post {
+                            if (!closed.get()) onChange()
+                        }
+                    }
                 }
             }
         }
     }
 
     override fun close() {
+        if (!closed.compareAndSet(false, true)) return
         AsyncTask.THREAD_POOL_EXECUTOR.execute {
-            synchronized(lock) {
-                if (closed) {
-                    return@execute
-                }
-                closed = true
-                pathObservable?.closeSafe()
+            val observable = synchronized(lock) {
+                pathObservable.also { pathObservable = null }
             }
+            observable?.closeSafe()
         }
     }
 

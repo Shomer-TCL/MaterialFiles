@@ -97,12 +97,12 @@ class FileJobErrorDialogFragment : AppCompatDialogFragment() {
     private fun onRemountStateChanged(state: ActionState<PosixFileStore, Unit>) {
         when (state) {
             is ActionState.Ready, is ActionState.Running -> updateRemountButton()
-            is ActionState.Success -> viewModel.finishRemounting()
+            is ActionState.Success -> viewModel.finishRemounting(state)
             is ActionState.Error -> {
                 val throwable = state.throwable
                 throwable.printStackTrace()
                 showToast(throwable.toString())
-                viewModel.finishRemounting()
+                viewModel.finishRemounting(state)
             }
         }
     }
@@ -153,8 +153,9 @@ class FileJobErrorDialogFragment : AppCompatDialogFragment() {
         if (isListenerNotified) {
             return
         }
-        args.listener(action, isAll)
+        // Claim the response before dispatch: the callback may run synchronously.
         isListenerNotified = true
+        args.listener(action, isAll)
     }
 
     @Parcelize
