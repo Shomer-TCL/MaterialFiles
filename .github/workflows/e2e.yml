@@ -58,9 +58,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n shomer-e2e -k "$IMAGE" -f
-          # Runner disks no longer fit the 6 GB default userdata; 2 GB is plenty for the test.
-          printf 'disk.dataPartition.size=2048M\n' >> "$ANDROID_AVD_HOME/shomer-e2e.avd/config.ini"
-          "$ANDROID_HOME/emulator/emulator" -avd shomer-e2e -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu swiftshader_indirect >"$RUNNER_TEMP/shomer-emulator.log" 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd shomer-e2e -partition-size 2048 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu swiftshader_indirect >"$RUNNER_TEMP/shomer-emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true' EXIT
           timeout 120 adb wait-for-device || { tail -80 "$RUNNER_TEMP/shomer-emulator.log"; exit 1; }
