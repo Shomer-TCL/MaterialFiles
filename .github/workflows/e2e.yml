@@ -16,7 +16,7 @@ jobs:
       ANDROID_SERIAL: emulator-5554
       IMAGE: system-images;android-30;default;x86_64
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16eb13914f8d5 # v4.3.1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
