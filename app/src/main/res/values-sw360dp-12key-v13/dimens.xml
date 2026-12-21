@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!-- Shomer: keypad phones (with a 12-key keypad) keep the compact sizes of values/dimens.xml even
+     when they report 360dp or more, overriding values-sw360dp-v13. Keep in step with both. -->
+
+<resources>
+    <dimen name="shomer_action_bar_size">44dp</dimen>
+    <dimen name="shomer_file_item_list_height">40dp</dimen>
+    <bool name="shomer_file_item_show_description">false</bool>
+    <dimen name="screen_edge_margin">8dp</dimen>
+    <dimen name="screen_edge_margin_minus_4dp">4dp</dimen>
+    <dimen name="screen_edge_margin_minus_8dp">0dp</dimen>
+    <dimen name="screen_edge_margin_minus_12dp">0dp</dimen>
+    <dimen name="screen_edge_margin_minus_12dp_at_least_8dp">4dp</dimen>
+    <dimen name="content_start_margin">48dp</dimen>
+    <dimen name="content_start_margin_minus_12dp">36dp</dimen>
+    <dimen name="content_start_from_screen_edge_margin_minus_24dp">16dp</dimen>
+    <dimen name="content_start_from_screen_edge_margin_minus_36dp_considering_at_least_8dp">4dp</dimen>
+    <dimen name="content_start_from_screen_edge_margin_minus_40dp">8dp</dimen>
+    <dimen name="content_start_from_screen_edge_margin_minus_44dp">8dp</dimen>
+    <dimen name="dialog_padding">16dp</dimen>
+    <dimen name="dialog_padding_minus_4dp">12dp</dimen>
+    <dimen name="dialog_padding_minus_6dp">10dp</dimen>
+    <dimen name="dialog_padding_minus_7dp">9dp</dimen>
+    <dimen name="dialog_padding_minus_16dp">0dp</dimen>
+    <dimen name="navigation_header_height">96dp</dimen>
+    <dimen name="navigation_item_horizontal_padding">12dp</dimen>
+    <dimen name="navigation_item_icon_padding">12dp</dimen>
+    <dimen name="tab_layout_height">32dp</dimen>
+    <dimen name="list_vertical_padding">4dp</dimen>
+    <dimen name="dense_single_line_list_item_height">32dp</dimen>
+    <dimen name="single_line_list_item_height">40dp</dimen>
+    <dimen name="two_line_list_item_height">48dp</dimen>
+    <dimen name="list_item_vertical_padding">8dp</dimen>
+    <dimen name="large_icon_size">32dp</dimen>
+    <dimen name="touch_target_size">36dp</dimen>
+    <dimen name="touch_target_icon_padding">6dp</dimen>
+    <dimen name="touch_target_large_icon_padding">2dp</dimen>
+</resources>

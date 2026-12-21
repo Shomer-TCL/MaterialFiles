@@ -54,10 +54,11 @@ interface SoftKeyMenuHandler {
 }
 
 /**
- * True on screens narrower than 360dp, which get the compact layout.
+ * True on screens narrower than 360dp and on keypad phones, which get the compact layout
+ * (see values-sw360dp-notouch-v13 and values-sw360dp-12key-v13).
  */
 val Context.isSmallScreen: Boolean
-    get() = resources.configuration.smallestScreenWidthDp < 360
+    get() = resources.configuration.smallestScreenWidthDp < 360 || isKeypadDevice
 
 /**
  * Shrinks the big (240dp) picture above an empty/error message so it fits a small screen.
