@@ -13,6 +13,7 @@ import android.view.Window
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.dpad.DialogSoftKeys
 import me.zhanghai.android.files.dpad.Dpad
 import me.zhanghai.android.files.dpad.SoftKeyBar
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
@@ -58,6 +59,10 @@ abstract class AppActivity : AppCompatActivity() {
         CustomThemeHelper.apply(this)
 
         super.onCreate(savedInstanceState)
+        // Shomer: soft keys in dialogs too (their own window never reaches dispatchKeyEvent).
+        if (isKeypadDevice) {
+            supportFragmentManager.registerFragmentLifecycleCallbacks(DialogSoftKeys, true)
+        }
     }
 
     // Shomer: label bar for the two soft keys, on keypad phones only.
