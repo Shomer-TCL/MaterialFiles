@@ -155,7 +155,7 @@ abstract class AppActivity : AppCompatActivity() {
             }
         }
         disarmSoftKeyOnOtherKeyDown(event)
-        // Shomer: one row per Up/Down in lists (see Dpad.stepList); everything else as before.
+        // Shomer: one row per Up/Down, a page per Left/Right in lists (see Dpad.stepList).
         if (Dpad.stepList(this, event)) {
             return true
         }

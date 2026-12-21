@@ -16,7 +16,8 @@ import androidx.recyclerview.widget.RecyclerView
  * - [isOk]: the keys that mean OK.
  * - [stepList]: Up/Down in a one-column list moves exactly one row per press, also while the key
  *   is held, and a row that has to come into view comes in flush with the list's edge (focus never
- *   jumps out of the list to a bar in the middle of a long list).
+ *   jumps out of the list to a bar in the middle of a long list). Left/Right move a screenful, and
+ *   held they go to the first or last row.
  */
 object Dpad {
     fun isOk(keyCode: Int): Boolean =
@@ -34,10 +35,12 @@ object Dpad {
             return false
         }
         val down = when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_DOWN -> true
-            KeyEvent.KEYCODE_DPAD_UP -> false
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT -> false
             else -> return false
         }
+        val paging = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+            event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
         val focused = activity.currentFocus ?: return false
         val list = focused.parent as? RecyclerView ?: return false
         val layoutManager = list.layoutManager as? LinearLayoutManager ?: return false
@@ -50,14 +53,25 @@ object Dpad {
         if (position == RecyclerView.NO_POSITION) {
             return false
         }
-        val target = position + if (down) 1 else -1
+        val target = if (paging) {
+            // Left/Right move a screenful; held, they go to the first or last row.
+            val room = list.height - list.paddingTop - list.paddingBottom
+            val page = (room / focused.height.coerceAtLeast(1)).coerceAtLeast(1)
+            val far = if (event.repeatCount > 0) itemCount else page
+            (position + if (down) far else -far).coerceIn(0, itemCount - 1)
+        } else {
+            position + if (down) 1 else -1
+        }
+        if (paging && target == position) {
+            return true
+        }
         if (target !in 0..<itemCount) {
             return false
         }
         val next = layoutManager.findViewByPosition(target)
         if (next != null) {
             if (!next.isFocusable) {
-                return false
+                return paging
             }
             if (isFullyShown(list, next)) {
                 next.requestFocus()
