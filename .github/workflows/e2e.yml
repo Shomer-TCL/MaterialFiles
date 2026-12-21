@@ -54,6 +54,9 @@ jobs:
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm
+          # Current runner images write AVDs where the emulator does not look; pin one place for both.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n shomer-e2e -k "$IMAGE" -f
           "$ANDROID_HOME/emulator/emulator" -avd shomer-e2e -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -accel on -gpu swiftshader_indirect >"$RUNNER_TEMP/shomer-emulator.log" 2>&1 &
           emulator_pid=$!
