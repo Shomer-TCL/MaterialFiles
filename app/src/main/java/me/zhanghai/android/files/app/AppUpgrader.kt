@@ -11,13 +11,6 @@ import me.zhanghai.android.files.BuildConfig
 private const val KEY_VERSION_CODE = "key_version_code"
 
 private const val VERSION_CODE_BELOW_1_1_0 = 17
-private const val VERSION_CODE_1_1_0 = 18
-private const val VERSION_CODE_1_2_0 = 22
-private const val VERSION_CODE_1_3_0 = 24
-private const val VERSION_CODE_1_4_0 = 26
-private const val VERSION_CODE_1_5_0 = 29
-private const val VERSION_CODE_1_6_0 = 32
-private const val VERSION_CODE_1_7_2 = 37
 private const val VERSION_CODE_LATEST = BuildConfig.VERSION_CODE
 
 private var lastVersionCode: Int
@@ -39,26 +32,10 @@ fun upgradeApp() {
 }
 
 private fun upgradeAppFrom(lastVersionCode: Int) {
-    if (lastVersionCode < VERSION_CODE_1_1_0) {
-        upgradeAppTo1_1_0()
-    }
-    if (lastVersionCode < VERSION_CODE_1_2_0) {
-        upgradeAppTo1_2_0()
-    }
-    if (lastVersionCode < VERSION_CODE_1_3_0) {
-        upgradeAppTo1_3_0()
-    }
-    if (lastVersionCode < VERSION_CODE_1_4_0) {
-        upgradeAppTo1_4_0()
-    }
-    if (lastVersionCode < VERSION_CODE_1_5_0) {
-        upgradeAppTo1_5_0()
-    }
-    if (lastVersionCode < VERSION_CODE_1_6_0) {
-        upgradeAppTo1_6_0()
-    }
-    if (lastVersionCode < VERSION_CODE_1_7_2) {
-        upgradeAppTo1_7_2()
-    }
-    // Continue with new `if`s on lastVersionCode instead of `else if`.
+    // Shomer restarted at 0.1.0, versionCode 1. Upstream's steps (upgradeAppTo1_1_0 to
+    // upgradeAppTo1_7_2 in AppUpgraders.kt, keyed on upstream codes 18 to 37) are already the
+    // defaults of a fresh install, so they must not run on an upgrade from a new code such as 1,
+    // which is below those numbers. A phone with an older build (code 41) has to uninstall before
+    // 0.1.0 installs, and that clears the stored code.
+    // Add new steps as `if (lastVersionCode < X)` with X on the new scale.
 }
