@@ -202,7 +202,8 @@ class ImageViewerAdapter(
     companion object {
         // The pager retains nearby pages; route ordinary camera photos to tiles
         // well below the platform canvas limit to avoid multiple full-size decodes.
-        private const val MAX_BITMAP_SIZE = 24 * 1024 * 1024
+        // Anything over about 2048 x 2048 (4 MP) goes to the tiled view on a 1 GB phone.
+        private const val MAX_BITMAP_SIZE = 2048 * 2048 * 4
     }
 
     class ViewHolder(val binding: ImageViewerItemBinding) : RecyclerView.ViewHolder(binding.root) {

@@ -13,6 +13,7 @@ import android.view.Window
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.dpad.DialogSoftKeys
 import me.zhanghai.android.files.dpad.Dpad
 import me.zhanghai.android.files.dpad.SoftKeyBar
 import me.zhanghai.android.files.theme.custom.CustomThemeHelper
@@ -58,6 +59,10 @@ abstract class AppActivity : AppCompatActivity() {
         CustomThemeHelper.apply(this)
 
         super.onCreate(savedInstanceState)
+        // Shomer: soft keys in dialogs too (their own window never reaches dispatchKeyEvent).
+        if (isKeypadDevice) {
+            supportFragmentManager.registerFragmentLifecycleCallbacks(DialogSoftKeys, true)
+        }
     }
 
     // Shomer: label bar for the two soft keys, on keypad phones only.
@@ -155,7 +160,7 @@ abstract class AppActivity : AppCompatActivity() {
             }
         }
         disarmSoftKeyOnOtherKeyDown(event)
-        // Shomer: one row per Up/Down in lists (see Dpad.stepList); everything else as before.
+        // Shomer: one row per Up/Down, a page per Left/Right in lists (see Dpad.stepList).
         if (Dpad.stepList(this, event)) {
             return true
         }
