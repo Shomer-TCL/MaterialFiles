@@ -56,6 +56,8 @@ abstract class AppActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Shomer: before any content, so TCL's MenuBar is never added (also below API 29).
+        TclMenuBar.beforeContent(this)
         CustomThemeHelper.apply(this)
 
         super.onCreate(savedInstanceState)

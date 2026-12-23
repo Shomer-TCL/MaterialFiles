@@ -31,6 +31,7 @@ import me.zhanghai.android.files.provider.webdav.client.Client as WebDavClient
 
 val appInitializers = listOf(
     ::disableHiddenApiChecks,
+    ::installTclMenuBarGuard,
     ::initializeWebViewDebugging,
     ::initializeCoil,
     ::initializeFileSystemProviders,
@@ -43,6 +44,11 @@ val appInitializers = listOf(
 
 private fun disableHiddenApiChecks() {
     HiddenApi.disableHiddenApiChecks()
+}
+
+// Shomer: keep the TCL flip phone's MenuBar strip out of every activity's window (always on).
+private fun installTclMenuBarGuard() {
+    TclMenuBar.install(application)
 }
 
 private fun initializeWebViewDebugging() {

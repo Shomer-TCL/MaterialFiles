@@ -8,6 +8,7 @@
 <resources>
 
     <style name="Platform.V23.Theme.MaterialFiles" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="colorPrimaryDark">@color/system_window_scrim</item>
         <item name="android:windowLightStatusBar">?isLightTheme</item>
     </style>
@@ -61,7 +62,7 @@
     <style name="Theme.MaterialFiles.Translucent" parent="Base.Theme.MaterialFiles.Translucent" />
 
     <style name="Platform.V23.Theme.MaterialFiles.Immersive" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="android:navigationBarColor">?colorPrimaryDark</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
 
         <item name="colorPrimaryDark">@color/dark_50_percent</item>
     </style>
