@@ -108,6 +108,11 @@ abstract class AppActivity : AppCompatActivity() {
         if (!isKeypadDevice) {
             return
         }
+        // A dialog over this screen takes the soft keys (DialogSoftKeys), so its labels win.
+        DialogSoftKeys.labels(supportFragmentManager, getString(R.string.softkey_back))?.let {
+            SoftKeyBar.setLabels(this, it.first, it.second)
+            return
+        }
         var left: CharSequence? = null
         for (fragment in supportFragmentManager.fragments) {
             if (fragment is SoftKeyMenuHandler && fragment.isResumed) {

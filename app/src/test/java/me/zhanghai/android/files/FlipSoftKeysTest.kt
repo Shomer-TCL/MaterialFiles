@@ -1,6 +1,8 @@
 package me.zhanghai.android.files
 
 import android.app.Activity
+import android.app.Dialog
+import android.os.Bundle
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -9,6 +11,9 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.about.AboutActivity
 import me.zhanghai.android.files.filelist.FileListAdapter
@@ -166,6 +171,35 @@ class FlipSoftKeysTest {
         a.onWindowFocusChanged(true)
         key(a, KeyEvent.ACTION_UP, code, downTime)
         assertFalse(a.isFinishing)
+    }
+
+    class LabelTestDialog : AppCompatDialogFragment() {
+        override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
+            AlertDialog.Builder(requireContext())
+                .setMessage("Delete it?")
+                .setPositiveButton("Delete", null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create()
+    }
+
+    @Test fun dialogLabelsNameWhatTheSoftKeysDoInIt() {
+        val a = open(AboutActivity::class.java) as AppCompatActivity
+        idle()
+        LabelTestDialog().show(a.supportFragmentManager, "labels")
+        idle()
+        assertEquals("left soft key presses the positive button", "Delete", label(a, R.id.dpad_softkey_left))
+        assertEquals("right soft key cancels", "Back", label(a, R.id.dpad_softkey_right))
+        val dialog = (a.supportFragmentManager.findFragmentByTag("labels") as LabelTestDialog).dialog!!
+        val downTime = SystemClock.uptimeMillis()
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            dialog.dispatchKeyEvent(
+                KeyEvent(downTime, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_SOFT_LEFT, 0)
+            )
+        }
+        idle()
+        assertFalse("left soft key closed it", dialog.isShowing)
+        assertEquals("screen's own labels again", "", label(a, R.id.dpad_softkey_left))
+        assertEquals("Back", label(a, R.id.dpad_softkey_right))
     }
 
     @Test fun leftLabelEmptyWithoutMenu() {
