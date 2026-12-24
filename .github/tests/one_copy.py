@@ -199,24 +199,81 @@ def into_the_text():
 
 
 def unsaved_text_is_kept():
-    """Text being written is still there under the list that the icon or a folder opens."""
-    for way in ("icon", "folder"):
+    """Launcher resumes editing; an explicit folder opens above the same unsaved draft."""
+    editor = "TextEditorActivity"
+    fixture = f"{DIRECTORY}/one-copy/in-folder.txt"
+    original = "text in the folder"
+
+    def editor_text():
+        return next((n.get("text", "") for n in nodes()
+                     if n.get("class") == "android.widget.EditText" and "UNSAVED" in n.get("text", "")), None)
+
+    def check_stack(expected_lists=None):
+        stacks = screens()
+        all_screens = [name for task in stacks for name in task]
+        if all_screens.count(editor) != 1 or all_screens.count(FILE_LIST) > 1:
+            raise RuntimeError(f"expected one editor and at most one file list: {stacks}")
+        if expected_lists is not None and all_screens.count(FILE_LIST) != expected_lists:
+            raise RuntimeError(f"expected {expected_lists} file lists: {stacks}")
+
+    def unchanged():
+        if adb("shell", "cat", fixture) != original:
+            raise RuntimeError("unsaved text changed the file on disk")
+
+    def button(label):
+        return next((n for n in nodes() if n.get("text", "").casefold() == label.casefold()), None)
+
+    # Exercise both an externally opened editor and the same entry with Files already open.
+    for preopen in (False, True):
         fresh()
+        suffix = "list-first" if preopen else "editor-first"
+        if preopen:
+            enter("icon")
+            eventually("initial file list", lambda: on_top() == FILE_LIST)
         enter("text")
-        eventually("the text file", lambda: any("text in the folder" in n.get("text", "") for n in nodes()))
+        eventually("the text file", lambda: on_top() == editor and any(
+            original in n.get("text", "") for n in nodes()))
         into_the_text()
         adb("shell", "input", "text", "UNSAVED")
-        eventually("the new words", lambda: any("UNSAVED" in n.get("text", "") for n in nodes()))
-        enter(way)
-        eventually("the file list", lambda: on_top() == FILE_LIST)
-        shot("list-over-unsaved-text-" + way)
+        draft = eventually("the new words", editor_text)
+        unchanged()
+        check_stack()
+
+        enter("icon")
+        eventually("launcher resumes the dirty editor",
+                   lambda: on_top() == editor and editor_text() == draft)
+        check_stack()
+        unchanged()
+        shot("unsaved-text-after-icon-" + suffix)
+
+        enter("folder")
+        eventually("the explicitly requested folder",
+                   lambda: on_top() == FILE_LIST and visible(SHOWS["folder"]))
+        check_stack(expected_lists=1)
+        unchanged()
+        shot("list-over-unsaved-text-folder-" + suffix)
         for _ in range(8):
-            if on_top() == "TextEditorActivity":
+            if on_top() == editor:
                 break
             key("KEYCODE_BACK")
             time.sleep(1)
-        eventually("the words still there", lambda: any("UNSAVED" in n.get("text", "") for n in nodes()))
-        shot("unsaved-text-after-" + way)
+        eventually("Back returns to the same unsaved text",
+                   lambda: on_top() == editor and editor_text() == draft)
+        check_stack()
+        unchanged()
+        shot("unsaved-text-after-folder-" + suffix)
+
+        key("KEYCODE_BACK")
+        keep = eventually("unsaved-close choice", lambda: button("Keep editing"))
+        tap(keep)
+        eventually("Keep editing retains the draft",
+                   lambda: on_top() == editor and editor_text() == draft)
+        unchanged()
+        key("KEYCODE_BACK")
+        tap(eventually("explicit discard choice", lambda: button("Discard")))
+        eventually("discard closes the editor", lambda: editor not in [
+            name for task in screens() for name in task])
+        unchanged()
 
 
 def second_window():
