@@ -11,7 +11,7 @@ permissions:
 jobs:
   android-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       ANDROID_SERIAL: emulator-5554
       IMAGE: system-images;android-30;default;x86_64
@@ -87,3 +87,14 @@ jobs:
           adb shell svc data disable
           adb install "app/build/outputs/apk/debug/app-debug.apk"
           python3 .github/tests/smoke.py || { adb logcat -d -s AndroidRuntime; exit 1; }
+          # The flip phone's own screen size from here on.
+          adb shell wm size 240x320
+          bash .github/tests/asker/build.sh "$RUNNER_TEMP/asker.apk"
+          python3 .github/tests/one_copy.py "$RUNNER_TEMP/asker.apk" "$RUNNER_TEMP/shots" || { adb logcat -d -s AndroidRuntime; exit 1; }
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

@@ -313,19 +313,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         PickOptions.Mode.OPEN_DIRECTORY, null, false, emptyList(), localOnly, false
                     )
                 }
-                ACTION_VIEW_DOWNLOADS ->
-                    path = Paths.get(
-                        Environment.getExternalStoragePublicDirectory(
-                            Environment.DIRECTORY_DOWNLOADS
-                        ).path
-                    )
-                else ->
-                    if (path != null) {
-                        val mimeType = intent.type?.asMimeTypeOrNull()
-                        if (mimeType != null && path.isArchiveFile(mimeType)) {
-                            path = path.createArchiveRootPath()
-                        }
-                    }
+                else -> path = askedPath(intent)
             }
             if (path == null) {
                 path = Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat
@@ -363,6 +351,30 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         Settings.FILE_LIST_SHOW_HIDDEN_FILES.observe(viewLifecycleOwner) {
             onShowHiddenFilesChanged(it)
         }
+    }
+
+    /** The folder or archive that an intent asks to see. */
+    private fun askedPath(intent: Intent): Path? {
+        if (intent.action == ACTION_VIEW_DOWNLOADS) {
+            return Paths.get(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path
+            )
+        }
+        val path = intent.extraPath ?: return null
+        val mimeType = intent.type?.asMimeTypeOrNull()
+        return if (mimeType != null && path.isArchiveFile(mimeType)) {
+            path.createArchiveRootPath()
+        } else {
+            path
+        }
+    }
+
+    /** Shows what another app asks for in this list. Files waiting to be pasted keep waiting. */
+    fun showAsked(intent: Intent) {
+        val path = askedPath(intent) ?: return
+        viewModel.clearSelectedFiles()
+        closeNavigationDrawer()
+        navigateToRoot(path)
     }
 
     override fun onResume() {
