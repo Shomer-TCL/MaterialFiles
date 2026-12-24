@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Files shows one file list, however it is opened: icon, Open button, a folder or a zip from another app, and mixes.
 
-Usage: one_copy.py <asker apk> <pictures directory>. Runs on the disposable CI emulator after smoke.py.
+Usage: one_copy.py <asker apk> <pictures directory> [only these, by name, with commas]. Runs on the disposable CI emulator after smoke.py.
 """
 import io
 import re
@@ -15,6 +15,7 @@ from pathlib import Path
 from smoke import DIRECTORY, MAIN, PACKAGE, SERIAL, adb, eventually, key, nodes, tap, visible
 
 ASKER, SHOTS = sys.argv[1], Path(sys.argv[2])
+ONLY = [name.strip() for name in "".join(sys.argv[3:]).split(",") if name.strip()]
 SHOTS.mkdir(parents=True, exist_ok=True)
 BASE = "me.zhanghai.android.files."
 LAUNCH = f"-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PACKAGE}/{MAIN}"
@@ -170,11 +171,31 @@ def folder_in_another_apps_task():
     go_home()
     adb("shell", "am", "start", "-S", "-n", "com.shomer.test.asker/.Asker", "--ez", "folder", "true")
     eventually("Files over the other app", inside)
-    time.sleep(1.5)
+    eventually("the folder it asked for", lambda: visible("pick-me.txt"))
     shot("folder-in-another-apps-task")
     leave()
     if on_top() != "com.shomer.test.asker":
         raise RuntimeError(f"Back led to {on_top()}")
+
+
+def zip_by_every_name():
+    """The phone's storage has more than one name. A zip opens under each of them."""
+    for storage in ("/sdcard", "/storage/self/primary", "/storage/emulated/0"):
+        fresh()
+        go_home()
+        adb("shell", WAYS["zip"].replace("file:///sdcard", "file://" + storage))
+        eventually(f"what is in the zip under {storage}", lambda: visible(SHOWS["zip"]))
+        shot("zip-by-name" + storage.replace("/", "-"))
+
+
+def into_the_text():
+    """The keys start on the Back arrow at the top, so go down into the text, as on the phone."""
+    for _ in range(6):
+        if any(n.get("class") == "android.widget.EditText" and n.get("focused") == "true" for n in nodes()):
+            return
+        key("KEYCODE_DPAD_DOWN")
+        time.sleep(0.5)
+    raise RuntimeError("the keys never got into the text")
 
 
 def unsaved_text_is_kept():
@@ -183,6 +204,7 @@ def unsaved_text_is_kept():
         fresh()
         enter("text")
         eventually("the text file", lambda: any("text in the folder" in n.get("text", "") for n in nodes()))
+        into_the_text()
         adb("shell", "input", "text", "UNSAVED")
         eventually("the new words", lambda: any("UNSAVED" in n.get("text", "") for n in nodes()))
         enter(way)
@@ -208,7 +230,13 @@ def second_window():
         raise RuntimeError(f"windows: {screens()}")
 
 
+CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
+          unsaved_text_is_kept, second_window)
+
+
 def attempt(name, action):
+    if ONLY and name not in ONLY:
+        return
     try:
         action()
         print("PASS", name, flush=True)
@@ -222,6 +250,9 @@ def attempt(name, action):
 
 
 def main():
+    unknown = set(ONLY) - {*WAYS, *ORDERS, *(check.__name__ for check in CHECKS)}
+    if unknown:
+        raise SystemExit(f"no such check: {unknown}")
     adb("install", "-r", ASKER)
     adb("shell", "mkdir", "-p", DIRECTORY + "/one-copy")
     archive = io.BytesIO()
@@ -240,11 +271,11 @@ def main():
         attempt(way, single)
     for order in ORDERS:
         attempt(order, lambda: one(order, alone))
-    for check in (picking_for_another_app, picker_left_open, folder_in_another_apps_task, unsaved_text_is_kept, second_window):
+    for check in CHECKS:
         attempt(check.__name__, check)
     if failed:
         raise SystemExit("FAILED: " + ", ".join(failed))
-    print("Files opens one list by every way in")
+    print("Only these passed: " + ", ".join(ONLY) if ONLY else "Files opens one list by every way in")
 
 
 if __name__ == "__main__":

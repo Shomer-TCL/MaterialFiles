@@ -13,6 +13,7 @@ import me.zhanghai.android.files.app.storageManager
 import me.zhanghai.android.files.compat.pathCompat
 import me.zhanghai.android.files.compat.storageVolumesCompat
 import me.zhanghai.android.files.provider.archive.archiveFile
+import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
 
 /**
@@ -120,7 +121,14 @@ object LocalPathPolicy {
         if (path.isArchivePath) {
             val archiveFile = path.archiveFile
             val browsableArchiveFile = getBrowsablePath(archiveFile)
-            return if (browsableArchiveFile == archiveFile) path else browsableArchiveFile
+            return when {
+                browsableArchiveFile == archiveFile -> path
+                // Outside the storage volumes.
+                isStorageRoot(browsableArchiveFile) -> browsableArchiveFile
+                // The same archive by its real name: still show what is in it.
+                else -> browsableArchiveFile.createArchiveRootPath().fileSystem
+                    .getPath(path.toString())
+            }
         }
         if (!path.isLinuxPath) {
             return path

@@ -2,7 +2,6 @@ package com.shomer.test.asker;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import java.io.InputStream;
@@ -15,8 +14,8 @@ public class Asker extends Activity {
         if (state != null) return;
         if (getIntent().getBooleanExtra("folder", false)) {
             startActivity(new Intent(Intent.ACTION_VIEW)
-                .setPackage("com.shomer.files")
-                .setDataAndType(Uri.parse("content://com.shomer.test.asker/none"), "vnd.android.document/directory")
+                .setClassName("com.shomer.files", "me.zhanghai.android.files.filelist.FileListActivity")
+                .setType("vnd.android.document/directory")
                 .putExtra("org.openintents.extra.ABSOLUTE_PATH", "/sdcard/Download"));
             return;
         }

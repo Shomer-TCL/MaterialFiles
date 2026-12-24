@@ -1,6 +1,10 @@
 name: Material Files Android E2E
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these openings and checks of one_copy.py, with commas (empty: all)"
+        default: ''
   push:
     branches: [master]
     paths: [.github/workflows/e2e.yml]
@@ -14,6 +18,7 @@ jobs:
     timeout-minutes: 75
     env:
       ANDROID_SERIAL: emulator-5554
+      ONLY: ${{ inputs.only }}
       IMAGE: system-images;android-30;default;x86_64
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -90,7 +95,7 @@ jobs:
           # The flip phone's own screen size from here on.
           adb shell wm size 240x320
           bash .github/tests/asker/build.sh "$RUNNER_TEMP/asker.apk"
-          python3 .github/tests/one_copy.py "$RUNNER_TEMP/asker.apk" "$RUNNER_TEMP/shots" || { adb logcat -d -s AndroidRuntime; exit 1; }
+          python3 .github/tests/one_copy.py "$RUNNER_TEMP/asker.apk" "$RUNNER_TEMP/shots" "$ONLY" || { adb logcat -d -s AndroidRuntime; exit 1; }
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
