@@ -19,7 +19,7 @@ permissions:
 jobs:
   release-apk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -29,6 +29,8 @@ jobs:
             /*
             !/signing.gradle
             !/signing.properties
+      - name: Check Maven retry policy offline
+        run: bash .github/scripts/test-retry-maven-429.sh
       - name: Build the release APK
         shell: bash
         run: |
@@ -50,7 +52,7 @@ jobs:
           path.write_text(text, encoding="utf-8")
           PY
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleRelease
+          bash .github/scripts/retry-maven-429.sh ./gradlew --no-daemon --console=plain :app:assembleRelease
       - name: Attach the APK to a draft release
         shell: bash
         env:
