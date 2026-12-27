@@ -33,7 +33,7 @@ class StorageListAdapter(
         val storage = getItem(position)
         val binding = holder.binding
         // Need to remove the ripple before it's drawn onto the bitmap for dragging.
-        binding.root.foregroundCompat!!.mutate().setVisible(!holder.dragState.isActive, false)
+        binding.root.foregroundCompat?.mutate()?.setVisible(!holder.dragState.isActive, false)
         binding.root.setOnClickListener {
             if (storage is DocumentTree
                 && list.getOrNull(holder.bindingAdapterPosition) != storage) {

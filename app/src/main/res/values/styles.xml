@@ -59,14 +59,19 @@
         <item name="strokeWidth">2dp</item>
     </style>
     <style name="ThemeOverlay.MaterialFiles.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="textColorAlertDialogListItem">?android:textColorPrimary</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
     </style>
     <style name="ThemeOverlay.MaterialFiles.AlertDialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="textColorAlertDialogListItem">?android:textColorPrimary</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
+    </style>
+    <style name="Widget.MaterialFiles.Toolbar.Button.Navigation" parent="Widget.AppCompat.Toolbar.Button.Navigation">
+        <item name="android:background">@drawable/shomer_toolbar_button</item>
     </style>
     <style name="Widget.MaterialFiles.CardView" parent="Widget.MaterialComponents.CardView">
         <item name="android:stateListAnimator">@null</item>

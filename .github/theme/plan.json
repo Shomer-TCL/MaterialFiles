@@ -16,7 +16,8 @@
     "SOFT_LEFT",
     "sleep 1",
     "DPAD_DOWN"
-   ]
+   ],
+   "other": true
   },
   {
    "name": "03-new-folder",
@@ -46,10 +47,9 @@
    "start": "am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.filelist.FileListActivity -a android.intent.action.VIEW -d file:///sdcard/Download/Papers -t inode/directory",
    "keys": [
     "sleep 3",
-    "SOFT_LEFT",
-    "sleep 1",
-    "tap:Open.*",
-    "sleep 1",
+    "sh:input tap 36 46",
+    "sleep 2",
+    "DPAD_DOWN",
     "DPAD_DOWN"
    ]
   },
@@ -58,12 +58,13 @@
    "start": "am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.filelist.FileListActivity -a android.intent.action.VIEW -d file:///sdcard/Download/Papers -t inode/directory",
    "keys": [
     "sleep 3",
-    "DPAD_DOWN",
-    "DPAD_DOWN",
-    "sh:input keyevent --longpress KEYCODE_DPAD_CENTER",
+    "sh:input swipe 120 120 120 120 900",
+    "sleep 1",
+    "SOFT_LEFT",
     "sleep 1",
     "DPAD_DOWN"
-   ]
+   ],
+   "other": true
   },
   {
    "name": "08-text",
@@ -138,10 +139,19 @@
    ]
   },
   {
+   "name": "16b-bookmarks",
+   "start": "am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.settings.BookmarkDirectoryListActivity",
+   "keys": [
+    "sleep 2",
+    "DPAD_DOWN"
+   ]
+  },
+  {
    "name": "16-storages",
    "start": "am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.storage.StorageListActivity ",
    "keys": [
     "sleep 2",
+    "DPAD_DOWN",
     "DPAD_DOWN"
    ]
   },

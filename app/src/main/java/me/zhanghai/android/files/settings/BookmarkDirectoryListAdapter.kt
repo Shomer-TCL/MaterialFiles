@@ -35,7 +35,7 @@ class BookmarkDirectoryListAdapter(
         val bookmarkDirectory = getItem(position)
         val binding = holder.binding
         // Need to remove the ripple before it's drawn onto the bitmap for dragging.
-        binding.root.foregroundCompat!!.mutate().setVisible(!holder.dragState.isActive, false)
+        binding.root.foregroundCompat?.mutate()?.setVisible(!holder.dragState.isActive, false)
         binding.root.setOnClickListener {
             // Do not open an editor from a holder that has not caught up with a list update.
             val currentBookmark = list.getOrNull(holder.bindingAdapterPosition)
