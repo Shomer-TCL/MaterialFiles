@@ -17,7 +17,6 @@ import android.util.TypedValue
 import android.view.ViewGroup
 import androidx.annotation.Px
 import androidx.annotation.StyleRes
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
@@ -75,7 +74,7 @@ class NavigationListAdapter(
             // Shomer: the focused row gets a fill and a ring.
             val focused = createItemShapeDrawable(
                 itemShapeAppearance, itemShapeAppearanceOverlay,
-                AppCompatResources.getColorStateList(context, R.color.shomer_focus_fill),
+                context.getColorStateListByAttr(R.attr.colorFocusFill),
                 itemShapeInsetStart, itemShapeInsetEnd, itemShapeInsetTop, itemShapeInsetBottom,
                 context, context.getColorStateListByAttr(androidx.appcompat.R.attr.colorPrimary)
             )

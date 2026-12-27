@@ -111,11 +111,12 @@
    "keys": [
     "tap:Theme",
     "DPAD_DOWN"
-   ]
+   ],
+   "other": true
   },
   {
    "name": "14-color-list",
-   "start": "am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.settings.SettingsActivity ",
+   "start": "am force-stop com.shomer.files; am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.settings.SettingsActivity ",
    "keys": [
     "sleep 2",
     "tap:Theme color",
@@ -124,7 +125,7 @@
   },
   {
    "name": "15-settings-end",
-   "start": "am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.settings.SettingsActivity ",
+   "start": "am force-stop com.shomer.files; am start -W -f 0x18008000 -n com.shomer.files/me.zhanghai.android.files.settings.SettingsActivity ",
    "keys": [
     "sleep 2",
     "DPAD_DOWN",

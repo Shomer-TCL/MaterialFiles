@@ -12,7 +12,7 @@
         <selector>
             <item android:state_enabled="true" android:state_focused="true">
                 <shape android:shape="oval">
-                    <solid android:color="@color/shomer_focus_fill" />
+                    <solid android:color="?colorFocusFill" />
                     <stroke android:width="2dp" android:color="?colorPrimary" />
                 </shape>
             </item>

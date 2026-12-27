@@ -4,9 +4,11 @@
 
     <style name="Theme.MaterialFiles.color_primary">
         <item name="colorPrimary">@color/color_primary</item>
+        <item name="colorFocusFill">@color/color_focus_fill</item>
     </style>
     <style name="Theme.MaterialFiles.Translucent.color_primary">
         <item name="colorPrimary">@color/color_primary</item>
+        <item name="colorFocusFill">@color/color_focus_fill</item>
     </style>
     <style name="Theme.MaterialFiles.Immersive.color_primary">
         <item name="colorPrimary">@color/color_primary_dark</item>

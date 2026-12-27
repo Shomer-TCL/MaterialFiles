@@ -14,6 +14,9 @@
     <color name="color_primary">@color/color_primary_dark</color>
 
     <color name="color_surface">@color/color_surface_dark</color>
+    <!-- The dark blue itself at a fifth, as the other theme colors have. -->
+    <color name="color_focus_fill">#333D8BFF</color>
+    <color name="color_popup">#FF161B22</color>
 
     <color name="activity_icon_tint">@color/secondary_text_default_material_dark</color>
 

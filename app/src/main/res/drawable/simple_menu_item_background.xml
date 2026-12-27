@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overrides the library's: the focused choice has the fill and the ring, the one in use a paler shade. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="?colorFocusFill" />
+            <stroke android:width="2dp" android:color="?colorPrimary" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+    <item android:state_checked="true">
+        <color android:color="?colorControlHighlight" />
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

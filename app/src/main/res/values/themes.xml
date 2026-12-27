@@ -20,6 +20,7 @@
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
         <!-- Shomer: keypad focus is a fill plus a ring, not only a faint ripple. -->
+        <item name="colorFocusFill">@color/shomer_focus_tint</item>
         <item name="selectableItemBackground">@drawable/shomer_selectable_item</item>
         <item name="android:selectableItemBackground">@drawable/shomer_selectable_item</item>
         <item name="selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
@@ -84,6 +85,7 @@
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
         <item name="android:colorBackground">?colorSurface</item>
         <!-- Shomer: keypad focus is a fill plus a ring, not only a faint ripple. -->
+        <item name="colorFocusFill">@color/shomer_focus_tint</item>
         <item name="selectableItemBackground">@drawable/shomer_selectable_item</item>
         <item name="android:selectableItemBackground">@drawable/shomer_selectable_item</item>
         <item name="selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>

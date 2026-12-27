@@ -59,13 +59,13 @@
         <item name="strokeWidth">2dp</item>
     </style>
     <style name="ThemeOverlay.MaterialFiles.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
-        <item name="textColorAlertDialogListItem">?android:textColorPrimary</item>
+        <item name="textColorAlertDialogListItem">@color/shomer_dialog_text</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
     </style>
     <style name="ThemeOverlay.MaterialFiles.AlertDialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
-        <item name="textColorAlertDialogListItem">?android:textColorPrimary</item>
+        <item name="textColorAlertDialogListItem">@color/shomer_dialog_text</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>

@@ -25,7 +25,7 @@
             <item android:state_focused="true">
                 <shape>
                     <corners android:radius="18dp" />
-                    <solid android:color="@color/shomer_focus_fill" />
+                    <solid android:color="?colorFocusFill" />
                     <stroke android:width="2dp" android:color="?colorPrimary" />
                 </shape>
             </item>

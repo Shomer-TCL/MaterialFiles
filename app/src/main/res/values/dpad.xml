@@ -5,8 +5,8 @@
     <item name="dpad_softkey_left" type="id" />
     <item name="dpad_softkey_right" type="id" />
     <!-- modern-1 palette: cards #161B22, text light. -->
-    <color name="shomer_softkey_background">#FFE8DFCC</color>
-    <color name="shomer_softkey_text">#FF1C222B</color>
+    <color name="shomer_softkey_background">#FFCFDFF0</color>
+    <color name="shomer_softkey_text">#FF14202E</color>
     <string name="softkey_menu">Menu</string>
     <string name="softkey_back">Back</string>
     <string name="softkey_edit">Edit</string>

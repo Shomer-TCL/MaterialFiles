@@ -11,7 +11,7 @@
     <color name="dark_50_percent">#80000000</color>
     <color name="dark_70_percent">#B3000000</color>
 
-    <color name="system_window_scrim_light">#99F3ECDD</color>
+    <color name="system_window_scrim_light">#99E2ECF7</color>
     <color name="system_window_scrim_dark">#66202124</color>
     <color name="system_window_scrim">@color/system_window_scrim_light</color>
 
@@ -19,13 +19,17 @@
     <!-- Make lint happy, although actually we never use this in a non-night configuration. -->
     <color name="color_primary_dark_black">@android:color/transparent</color>
 
-    <color name="color_primary_light">#FF1F5FBF</color>
+    <color name="color_primary_light">#FF1B57B0</color>
     <color name="color_primary_dark">#FF3D8BFF</color>
     <color name="color_primary">@color/color_primary_light</color>
 
-    <!-- Shomer Light: cream page, lighter cards, menus and dialogs. -->
-    <color name="color_page_light">#FFF3ECDD</color>
-    <color name="color_surface_light">#FFFBF6EA</color>
+    <!-- Shomer Light: light bluish white page, lighter cards, menus and dialogs. -->
+    <color name="color_page_light">#FFE2ECF7</color>
+    <color name="color_surface_light">#FFF1F7FD</color>
+    <!-- The fill of a focused item in the Shomer theme by day; the other theme colors use a shade of their own. -->
+    <color name="color_focus_fill_light">#FFA9CBF1</color>
+    <color name="color_focus_fill">@color/color_focus_fill_light</color>
+    <color name="color_popup">@color/color_surface_light</color>
     <color name="color_surface_dark">#FF0B0E13</color>
     <color name="color_surface">@color/color_surface_light</color>
 
