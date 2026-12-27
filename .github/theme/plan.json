@@ -120,7 +120,8 @@
    "keys": [
     "sleep 2",
     "tap:Theme color",
-    "DPAD_DOWN"
+    "DPAD_DOWN",
+    "DPAD_RIGHT"
    ]
   },
   {
