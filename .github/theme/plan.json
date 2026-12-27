@@ -156,7 +156,7 @@
   {
    "name": "18-server-form",
    "keys": [
-    "tap:.*(FTP|SMB) server.*",
+    "tap:SMB server",
     "sleep 2",
     "DPAD_DOWN",
     "DPAD_DOWN"
