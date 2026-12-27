@@ -61,7 +61,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_margin="@dimen/screen_edge_margin"
+                android:foreground="@drawable/shomer_fab_ring"
                 android:src="@drawable/add_icon_white_24dp"
+                app:backgroundTint="@color/shomer_fab_fill"
+                app:tint="@color/shomer_fab_icon"
                 android:theme="?actionBarTheme" />
         </FrameLayout>
     </me.zhanghai.android.files.ui.CoordinatorScrollingFrameLayout>

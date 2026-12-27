@@ -58,7 +58,12 @@
         <item name="strokeColor">@color/shomer_focus_ring</item>
         <item name="strokeWidth">2dp</item>
     </style>
+    <!-- The library draws list rows in these dialogs with the message text style. -->
+    <style name="MaterialAlertDialog.MaterialFiles.Body.Text" parent="MaterialAlertDialog.MaterialComponents.Body.Text">
+        <item name="android:textColor">@color/shomer_dialog_text</item>
+    </style>
     <style name="ThemeOverlay.MaterialFiles.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="materialAlertDialogBodyTextStyle">@style/MaterialAlertDialog.MaterialFiles.Body.Text</item>
         <item name="textColorAlertDialogListItem">@color/shomer_dialog_text</item>
         <item name="buttonBarPositiveButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
