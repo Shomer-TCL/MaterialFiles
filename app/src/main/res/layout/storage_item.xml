@@ -10,8 +10,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="@dimen/two_line_list_item_height"
-    android:background="?android:colorBackground"
-    android:foreground="?selectableItemBackground"
+    android:background="@drawable/shomer_opaque_selectable_item"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 

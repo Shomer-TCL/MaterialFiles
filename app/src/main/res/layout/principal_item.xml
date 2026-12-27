@@ -12,7 +12,7 @@
     android:layout_height="?listPreferredItemHeight"
     android:paddingStart="?dialogPreferredPadding"
     android:paddingEnd="?dialogPreferredPadding"
-    android:foreground="?selectableItemBackground"
+    android:background="?selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 

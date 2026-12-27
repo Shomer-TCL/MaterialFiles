@@ -20,6 +20,15 @@
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
         <item name="android:colorBackground">?colorSurface</item>
+        <!-- Shomer: keypad focus is a fill plus a ring, not only a faint ripple. -->
+        <item name="selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="actionBarItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listSelector">@drawable/shomer_list_selector</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
@@ -78,6 +87,15 @@
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
         <item name="android:colorBackground">?colorSurface</item>
+        <!-- Shomer: keypad focus is a fill plus a ring, not only a faint ripple. -->
+        <item name="selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="actionBarItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listSelector">@drawable/shomer_list_selector</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
         <item name="android:windowAllowEnterTransitionOverlap">true</item>

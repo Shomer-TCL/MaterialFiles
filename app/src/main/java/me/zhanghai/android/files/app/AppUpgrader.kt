@@ -7,10 +7,12 @@ package me.zhanghai.android.files.app
 
 import androidx.core.content.edit
 import me.zhanghai.android.files.BuildConfig
+import me.zhanghai.android.files.R
 
 private const val KEY_VERSION_CODE = "key_version_code"
 
 private const val VERSION_CODE_BELOW_1_1_0 = 17
+private const val VERSION_CODE_FOLLOW_SYSTEM = 4
 private const val VERSION_CODE_LATEST = BuildConfig.VERSION_CODE
 
 private var lastVersionCode: Int
@@ -38,4 +40,16 @@ private fun upgradeAppFrom(lastVersionCode: Int) {
     // which is below those numbers. A phone with an older build (code 41) has to uninstall before
     // 0.1.0 installs, and that clears the stored code.
     // Add new steps as `if (lastVersionCode < X)` with X on the new scale.
+    if (lastVersionCode < VERSION_CODE_FOLLOW_SYSTEM) {
+        upgradeThemeToFollowSystem()
+    }
+}
+
+// Up to 0.1.2 the theme started as "On" (dark), and opening Settings stored that by itself, so a
+// stored "On" doesn't show a choice. It now starts as Follow system. Anything else was picked.
+private fun upgradeThemeToFollowSystem() {
+    val key = application.getString(R.string.pref_key_night_mode)
+    if (defaultSharedPreferences.getString(key, null) == "2") {
+        defaultSharedPreferences.edit { remove(key) }
+    }
 }

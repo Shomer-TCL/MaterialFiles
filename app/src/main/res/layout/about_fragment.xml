@@ -92,7 +92,7 @@
                             android:paddingBottom="8dp"
                             android:clickable="true"
                             android:focusable="true"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -136,7 +136,7 @@
                             android:layout_height="?listPreferredItemHeightSmall"
                             android:paddingStart="?android:listPreferredItemPaddingStart"
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -163,7 +163,7 @@
                             android:layout_height="?listPreferredItemHeightSmall"
                             android:paddingStart="?android:listPreferredItemPaddingStart"
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -190,7 +190,7 @@
                             android:layout_height="?listPreferredItemHeightSmall"
                             android:paddingStart="?android:listPreferredItemPaddingStart"
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
                             android:visibility="gone">
@@ -252,7 +252,7 @@
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
                             android:clickable="true"
                             android:focusable="true"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -279,7 +279,7 @@
                             android:layout_height="?listPreferredItemHeightSmall"
                             android:paddingStart="?android:listPreferredItemPaddingStart"
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -306,7 +306,7 @@
                             android:layout_height="?listPreferredItemHeightSmall"
                             android:paddingStart="?android:listPreferredItemPaddingStart"
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
-                            android:foreground="?selectableItemBackground"
+                            android:background="?selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 

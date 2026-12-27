@@ -1,0 +1,58 @@
+name: Theme pictures
+
+# Manual only: one look at the main screens in light and dark on an Android 11 emulator.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/signing.gradle
+            !/signing.properties
+      - name: Set up SDK and build debug APK with an ephemeral key
+        shell: bash
+        run: |
+          test ! -e signing.gradle
+          test ! -e signing.properties
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;30.0.16248370' platform-tools
+          # Only alter this disposable checkout. Normal local/release signing is unchanged.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("app/build.gradle")
+          text = path.read_text(encoding="utf-8")
+          hooks = ["apply from: '../signing.gradle'\n", "            signingConfig signingConfigs.release\n"]
+          if any(text.count(hook) != 1 for hook in hooks):
+              raise SystemExit("Material Files signing configuration changed; review isolated CI setup")
+          for hook in hooks:
+              text = text.replace(hook, "")
+          path.write_text(text, encoding="utf-8")
+          PY
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug
+      - name: Take the pictures
+        env:
+          EMU_ARGS: -screen no-touch
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64" ANDROID_AVD_HOME="$HOME/.android/avd"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
+          bash .github/theme/emulator.sh com.shomer.files app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/pics"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: theme-pictures
+          path: ${{ runner.temp }}/pics

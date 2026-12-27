@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shomer Dark soft-key bar. -->
+<resources>
+    <color name="shomer_softkey_background">#FF161B22</color>
+    <color name="shomer_softkey_text">#FFE6EDF3</color>
+</resources>

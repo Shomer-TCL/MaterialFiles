@@ -14,7 +14,7 @@
     android:paddingEnd="@dimen/screen_edge_margin"
     android:drawablePadding="@dimen/content_start_from_screen_edge_margin_minus_24dp"
     android:ellipsize="end"
-    android:foreground="?selectableItemBackground"
+    android:background="?selectableItemBackground"
     android:gravity="center_vertical"
     android:maxLines="1"
     android:text="@string/storage_add_lan_smb_server_add"

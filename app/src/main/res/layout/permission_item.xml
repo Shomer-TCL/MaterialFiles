@@ -15,7 +15,7 @@
     android:paddingEnd="?dialogPreferredPadding"
     android:paddingTop="8dp"
     android:paddingBottom="8dp"
-    android:foreground="?selectableItemBackground"
+    android:background="?selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="vertical">
 

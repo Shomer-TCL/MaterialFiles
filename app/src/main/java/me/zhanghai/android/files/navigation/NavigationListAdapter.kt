@@ -12,10 +12,12 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.ViewGroup
 import androidx.annotation.Px
 import androidx.annotation.StyleRes
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
@@ -31,6 +33,7 @@ import me.zhanghai.android.files.databinding.NavigationDividerItemBinding
 import me.zhanghai.android.files.databinding.NavigationItemBinding
 import me.zhanghai.android.files.ui.AutoMirrorDrawable
 import me.zhanghai.android.files.ui.SimpleAdapter
+import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorStateListByAttr
 import me.zhanghai.android.files.util.layoutInflater
 
@@ -68,7 +71,19 @@ class NavigationListAdapter(
         val itemBackground = createItemShapeDrawable(
             itemShapeAppearance, itemShapeAppearanceOverlay, itemShapeFillColor,
             itemShapeInsetStart, itemShapeInsetEnd, itemShapeInsetTop, itemShapeInsetBottom, context
-        )
+        ).let { plain ->
+            // Shomer: the focused row gets a fill and a ring.
+            val focused = createItemShapeDrawable(
+                itemShapeAppearance, itemShapeAppearanceOverlay,
+                AppCompatResources.getColorStateList(context, R.color.shomer_focus_fill),
+                itemShapeInsetStart, itemShapeInsetEnd, itemShapeInsetTop, itemShapeInsetBottom,
+                context, context.getColorStateListByAttr(androidx.appcompat.R.attr.colorPrimary)
+            )
+            StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), focused)
+                addState(intArrayOf(), plain)
+            }
+        }
         val controlHighlightColor = context.getColorStateListByAttr(
             androidx.appcompat.R.attr.colorControlHighlight
         )
@@ -133,12 +148,18 @@ class NavigationListAdapter(
         @Px insetEnd: Int,
         @Px insetTop: Int,
         @Px insetBottom: Int,
-        context: Context
+        context: Context,
+        strokeColor: ColorStateList? = null
     ): Drawable {
         val shapeAppearanceModel =
             ShapeAppearanceModel.builder(context, shapeAppearance, shapeAppearanceOverlay).build()
         val materialShapeDrawable = MaterialShapeDrawable(shapeAppearanceModel)
-            .apply { this.fillColor = fillColor }
+            .apply {
+                this.fillColor = fillColor
+                if (strokeColor != null) {
+                    setStroke(context.dpToDimensionPixelSize(2f).toFloat(), strokeColor)
+                }
+            }
         return AutoMirrorDrawable(
             InsetDrawable(materialShapeDrawable, insetStart, insetTop, insetEnd, insetBottom)
         )

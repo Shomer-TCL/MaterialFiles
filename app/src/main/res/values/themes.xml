@@ -13,13 +13,21 @@
         <item name="android:windowLightStatusBar">?isLightTheme</item>
     </style>
     <style name="Platform.Theme.MaterialFiles" parent="Platform.V23.Theme.MaterialFiles" />
-    <style name="Base.Theme.MaterialFiles" parent="Platform.Theme.MaterialFiles">
+    <style name="Base.Theme.MaterialFiles" parent="Page.Theme.MaterialFiles">
         <!-- Shomer: smaller toolbars on small screens. -->
         <item name="actionBarSize">@dimen/shomer_action_bar_size</item>
 
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
-        <item name="android:colorBackground">?colorSurface</item>
+        <!-- Shomer: keypad focus is a fill plus a ring, not only a faint ripple. -->
+        <item name="selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="actionBarItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listSelector">@drawable/shomer_list_selector</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
@@ -32,14 +40,14 @@
         <item name="colorSecondaryVariant">?colorSecondary</item>
         <item name="colorSurface">@color/color_surface</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialFiles.MediumComponent</item>
-        <item name="buttonBarButtonStyle">@style/Widget.MaterialComponents.Button.TextButton.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MaterialFiles.AlertDialog</item>
+        <item name="buttonBarButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MaterialFiles.MaterialAlertDialog</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.NavigationView</item>
         <item name="switchPreferenceCompatStyle">@style/Preference.MaterialFiles.SwitchPreferenceCompat</item>
         <item name="textInputStyle">?textInputOutlinedStyle</item>
         <item name="minTouchTargetSize">0dp</item>
-
-        <item name="colorAppBarSurface">?colorSurface</item>
     </style>
     <style name="Theme.MaterialFiles" parent="Base.Theme.MaterialFiles" />
 
@@ -74,6 +82,15 @@
         <item name="actionBarTheme">@style/ThemeOverlay.MaterialFiles.ActionBar</item>
         <item name="actionBarPopupTheme">@style/ThemeOverlay.MaterialFiles.ActionBarPopup</item>
         <item name="android:colorBackground">?colorSurface</item>
+        <!-- Shomer: keypad focus is a fill plus a ring, not only a faint ripple. -->
+        <item name="selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="android:selectableItemBackgroundBorderless">@drawable/shomer_selectable_item</item>
+        <item name="actionBarItemBackground">@drawable/shomer_selectable_item</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listChoiceBackgroundIndicator">@drawable/shomer_list_selector</item>
+        <item name="android:listSelector">@drawable/shomer_list_selector</item>
         <item name="dropDownListViewStyle">@style/Widget.MaterialFiles.ListView.DropDown</item>
         <!-- https://developer.android.com/training/tv/start/start#transition-color -->
         <item name="android:windowAllowEnterTransitionOverlap">true</item>
@@ -87,7 +104,9 @@
         <item name="colorSecondaryVariant">?colorSecondary</item>
         <item name="colorSurface">@color/color_surface_dark</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.MaterialFiles.MediumComponent</item>
-        <item name="buttonBarButtonStyle">@style/Widget.MaterialComponents.Button.TextButton.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.MaterialFiles.AlertDialog</item>
+        <item name="buttonBarButtonStyle">@style/Widget.MaterialFiles.DialogButton</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.MaterialFiles.MaterialAlertDialog</item>
         <item name="materialCardViewStyle">@style/Widget.MaterialFiles.CardView</item>
         <item name="navigationViewStyle">@style/Widget.MaterialFiles.NavigationView</item>
         <item name="switchPreferenceCompatStyle">@style/Preference.MaterialFiles.SwitchPreferenceCompat</item>

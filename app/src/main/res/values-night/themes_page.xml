@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Shomer: the page behind everything. By day it is a shade deeper than cards, menus and dialogs
+  ~ (colorSurface); at night they are the same, so "Black night mode" keeps working through
+  ~ colorSurface alone.
+  -->
+<resources>
+    <style name="Page.Theme.MaterialFiles" parent="Platform.Theme.MaterialFiles">
+        <item name="android:colorBackground">?colorSurface</item>
+        <item name="colorAppBarSurface">?colorSurface</item>
+    </style>
+</resources>
