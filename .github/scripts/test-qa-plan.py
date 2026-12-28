@@ -50,6 +50,31 @@ class QaPlanTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             qa.prior_retry(run, bad, REPO, SHA, self.rows)
 
+    def test_fixture_timeout_reuse_scope(self):
+        if qa.GALLERY:
+            self.skipTest("Material Files fixture")
+        run = {"head_sha": qa.FIXTURE_BASE}
+        retry = [{"group": qa.FIXTURE_GROUP}]
+        paths = list(qa.FIXTURE_PATHS)
+        jobs = [{"name": name, "id": job_id, "run_id": int(qa.FIXTURE_RUN),
+                 "head_sha": qa.FIXTURE_BASE} for name, job_id in qa.FIXTURE_JOB_IDS.items()]
+        self.assertEqual(qa.fixture_reuse_source(qa.FIXTURE_RUN, run, SHA, qa.FIXTURE_BASE, paths, retry, jobs),
+                         qa.FIXTURE_BASE)
+        for bad in (
+            ("999", run, SHA, qa.FIXTURE_BASE, paths, retry),
+            (qa.FIXTURE_RUN, {"head_sha": SHA}, SHA, qa.FIXTURE_BASE, paths, retry),
+            (qa.FIXTURE_RUN, run, SHA, SHA, paths, retry),
+            (qa.FIXTURE_RUN, run, SHA, qa.FIXTURE_BASE, paths + ["app/build.gradle"], retry),
+            (qa.FIXTURE_RUN, run, SHA, qa.FIXTURE_BASE, paths[:-1], retry),
+            (qa.FIXTURE_RUN, run, SHA, qa.FIXTURE_BASE, paths, [{"group": "editor"}]),
+        ):
+            with self.assertRaises(ValueError):
+                qa.fixture_reuse_source(*bad, jobs)
+        wrong = copy.deepcopy(jobs)
+        wrong[0]["id"] = 1
+        with self.assertRaises(ValueError):
+            qa.fixture_reuse_source(qa.FIXTURE_RUN, run, SHA, qa.FIXTURE_BASE, paths, retry, wrong)
+
     def test_artifact_exact_both_digests_and_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=pathlib.Path(tmp);app=root/"app";helper=root/"helper";artifact=root/"artifact"

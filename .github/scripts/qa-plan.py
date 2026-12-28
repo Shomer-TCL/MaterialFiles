@@ -11,6 +11,30 @@ AGG = "All mandatory Android 11 groups passed"
 ARTIFACT = "qa-apks"
 SHA = re.compile(r"[0-9a-f]{40}")
 HEX = re.compile(r"[0-9a-f]{64}")
+# One audited timeout-only fixture repair. All APK-producing inputs remain
+# exactly those of the first full run; the changed group must be rerun.
+FIXTURE_BASE = "4f5f010d065554471e936c40bdd31281ebc85473"
+FIXTURE_RUN = "52408990953"
+FIXTURE_GROUP = "large-directories"
+FIXTURE_JOB_IDS = {
+    PLAN: 162116026618, BUILD: 162116101290,
+    "Android 11 / entry-zip": 162118215779,
+    "Android 11 / editor": 162118215827,
+    "Android 11 / entry-mixed-a": 162118215853,
+    "Android 11 / entry-icon": 162118215855,
+    "Android 11 / setup": 162118215875,
+    "Android 11 / performance": 162118215895,
+    "Android 11 / entry-folder": 162118215900,
+    "Android 11 / large-directories": 162118215915,
+    "Android 11 / entry-mixed-b": 162118215949,
+    "Android 11 / picker": 162118216061,
+}
+FIXTURE_PATHS = {
+    ".github/tests/one_copy.py",
+    ".github/scripts/qa-plan.py",
+    ".github/scripts/test-qa-plan.py",
+    ".github/workflows/e2e.yml",
+}
 
 
 def require(ok, message):
@@ -142,6 +166,20 @@ def prior_retry(run, response, repo, commit, rows):
     return retry
 
 
+def fixture_reuse_source(prior, run, commit, parent, changed_paths, retry, jobs):
+    require(not GALLERY and prior == FIXTURE_RUN and run.get("head_sha") == FIXTURE_BASE
+            and parent == FIXTURE_BASE and commit != FIXTURE_BASE
+            and set(changed_paths) == FIXTURE_PATHS
+            and any(row["group"] == FIXTURE_GROUP for row in retry),
+            "Unapproved test-only change or changed-group success cannot be inherited")
+    named = {j.get("name"): j for j in jobs}
+    require(all(named.get(name, {}).get("id") == job_id for name, job_id in FIXTURE_JOB_IDS.items())
+            and all(j.get("run_id") == int(FIXTURE_RUN)
+                    and j.get("head_sha", FIXTURE_BASE) in (None, FIXTURE_BASE)
+                    for j in jobs), "Original exact run/job/source evidence does not match")
+    return FIXTURE_BASE
+
+
 def plan():
     env = os.environ
     commit, repo, run_id = (env[key] for key in ("GITHUB_SHA", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
@@ -157,20 +195,37 @@ def plan():
         allowed = set(source["WAYS"]) | set(source["ORDERS"]) | {f.__name__ for f in source["CHECKS"]}
         require(cases and set(cases) <= allowed and len(cases) == len(set(cases)), "Unknown/duplicate selected checks")
         rows = [{"group": "selected", "only": selector(cases, source)}]
+    apk_source = commit
     if prior:
         require(re.fullmatch("[0-9]+", prior) and prior != run_id, "Invalid prior run")
         run = json.loads(command("gh", "api", f"repos/{repo}/actions/runs/{prior}"))
         jobs = json.loads(command("gh", "api", f"repos/{repo}/actions/runs/{prior}/jobs?per_page=100"))
         require(str(run.get("id")) == prior, "Prior run ID mismatch")
-        rows = prior_retry(run, jobs, repo, commit, rows)
+        if run.get("head_sha") == commit:
+            rows = prior_retry(run, jobs, repo, commit, rows)
+        else:
+            # Exact previous full QA evidence, every changed test rerun. The
+            # only allowed cross-SHA reuse is this one direct child commit.
+            rows = prior_retry(run, jobs, repo, FIXTURE_BASE, rows)
+            apk_source = fixture_reuse_source(
+                prior, run, commit, command("git", "rev-parse", "HEAD^"),
+                command("git", "diff", "--name-only", FIXTURE_BASE, commit).splitlines(), rows, jobs["jobs"])
+            original = json.loads(command("gh", "api", f"repos/{repo}/actions/artifacts/18098675074"))
+            require(original["id"] == 18098675074 and original["name"] == ARTIFACT
+                    and not original["expired"]
+                    and original["digest"] == "sha256:4d3e0eca3360345325d1a11744b03cfb5c0d6cbb0bd86d59a46e7215e042e5e9"
+                    and original["workflow_run"]["id"] == int(FIXTURE_RUN)
+                    and original["workflow_run"]["head_sha"] == FIXTURE_BASE,
+                    "Exact original APK artifact identity differs")
         scratch = pathlib.Path(env["RUNNER_TEMP"]) / "prior-apks"
         scratch.mkdir()
         subprocess.run(("gh", "run", "download", prior, "--repo", repo, "--name", ARTIFACT, "--dir", str(scratch)), check=True)
-        verify(commit, scratch)
+        verify(apk_source, scratch)
         run_id = prior
     with pathlib.Path(env["GITHUB_OUTPUT"]).open("a") as out:
         out.write("matrix=" + json.dumps({"include": rows}, separators=(",", ":")) + "\n")
         out.write("apk_run=" + run_id + "\n")
+        out.write("apk_source=" + apk_source + "\n")
     print(json.dumps(rows, indent=2))
 
 

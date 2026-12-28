@@ -440,7 +440,13 @@ def local_directory_responsiveness():
                     tar.addfile(info, io.BytesIO(b"x"))
         target = "/data/local/tmp/shomer-list-fixture.tar"
         adb("push", str(archive), target)
-        adb("shell", f"tar -xf {target} -C {root}; rm -f {target}")
+        try:
+            # The 10,000-file fixture is untimed setup, not an app benchmark.
+            # Android emulated-storage extraction can take over 35 seconds.
+            subprocess.run(["adb", "-s", SERIAL, "shell", "tar", "-xf", target, "-C", root],
+                           timeout=240, check=True, capture_output=True)
+        finally:
+            adb("shell", "rm", "-f", target)
     open_performance_fixture(root)
     for count in (100, 1000, 10000):
         label = f"scale-{count}"
