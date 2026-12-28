@@ -17,6 +17,7 @@ import me.zhanghai.android.files.app.application
 import me.zhanghai.android.files.app.storageManager
 import me.zhanghai.android.files.compat.registerReceiverCompat
 import me.zhanghai.android.files.compat.storageVolumesCompat
+import me.zhanghai.android.files.filelist.LocalDirectoryRepository
 
 object StorageVolumeListLiveData : LiveData<List<StorageVolume>>() {
     init {
@@ -24,6 +25,7 @@ object StorageVolumeListLiveData : LiveData<List<StorageVolume>>() {
         application.registerReceiverCompat(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
+                    LocalDirectoryRepository.invalidateAll()
                     loadValue()
                 }
             }, IntentFilter().apply {

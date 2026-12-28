@@ -8,12 +8,15 @@ package me.zhanghai.android.files.filelist
 import android.os.AsyncTask
 import android.os.Handler
 import android.os.Looper
+import java8.nio.file.AccessDeniedException
 import java8.nio.file.DirectoryIteratorException
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.loadFileItem
 import me.zhanghai.android.files.provider.common.newDirectoryStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Failure
 import me.zhanghai.android.files.util.Loading
@@ -23,8 +26,17 @@ import java.io.IOException
 import java.text.Collator
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
+import java.util.concurrent.RejectedExecutionException
 
-class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List<FileItem>>>() {
+class FileListLiveData(
+    private val path: Path,
+    private val sortOptions: () -> FileSortOptions? = { null }
+) : CloseableLiveData<Stateful<List<FileItem>>>() {
+    var localPrefixSort: FileSortOptions? = null
+        private set
+    var localPrefixHidden: Boolean? = null
+        private set
+    private var lastPublishedSecurityEpoch = -1L
     private var future: Future<Unit>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     // Main thread owns generation changes; workers read it to stop superseded scans.
@@ -46,6 +58,10 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
 
     fun loadValue() {
         if (closed) return
+        if (path.isLinuxPath) {
+            loadLocal()
+            return
+        }
         val request = ++generation
         isLoading = true
         observedChangeDuringScan = false
@@ -97,8 +113,114 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
         }
     }
 
+    private fun localCurrent(request: Long): Boolean = !closed && request == generation
+
+    private fun loadLocal() {
+        val request = ++generation
+        LocalDirectoryRepository.cancel(future, LocalDirectoryRepository.io)
+        val granted = LocalDirectoryRepository.observePermission()
+        val previous = if (granted && localPrefixSort == null &&
+            lastPublishedSecurityEpoch == LocalDirectoryRepository.securityEpoch) value?.value else null
+        localPrefixSort = null
+        localPrefixHidden = null
+        isLoading = false
+        observedChangeDuringScan = false
+        if (!granted) {
+            value = Failure(null, AccessDeniedException(path.toString()))
+            return
+        }
+        val requestEpoch = LocalDirectoryRepository.epoch
+        val securityEpoch = LocalDirectoryRepository.securityEpoch
+        val sort = sortOptions()
+        val hidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
+        isLoading = true
+        value = Loading(previous)
+        // A synchronous observer may change route/close us on the Loading event.
+        if (!localCurrent(request)) return
+        future = try {
+            LocalDirectoryRepository.io.submit<Unit> {
+                if (request != generation) return@submit
+                try {
+                    val before = LocalDirectoryRepository.identity(path)
+                    val cached = LocalDirectoryRepository.cached(path, before, requestEpoch)
+                    if (previous == null && cached != null) {
+                        mainHandler.post {
+                            if (localCurrent(request) && LocalDirectoryRepository.permissionGranted()
+                                && requestEpoch == LocalDirectoryRepository.epoch) {
+                                lastPublishedSecurityEpoch = LocalDirectoryRepository.securityEpoch
+                                value = Loading(cached)
+                            }
+                        }
+                    }
+                    val scan = LocalDirectoryRepository.scan(path, sort, hidden, { request == generation }) { rows ->
+                        if (cached == null && previous == null) mainHandler.post {
+                            if (localCurrent(request) && LocalDirectoryRepository.permissionGranted()
+                                && requestEpoch == LocalDirectoryRepository.epoch
+                                && sort == sortOptions() && hidden == Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
+                                lastPublishedSecurityEpoch = LocalDirectoryRepository.securityEpoch
+                                localPrefixSort = sort
+                                localPrefixHidden = hidden
+                                value = Loading(rows)
+                            }
+                        }
+                    }
+                    if (request != generation) return@submit
+                    val after = LocalDirectoryRepository.identity(path)
+                    val changed = before != after || requestEpoch != LocalDirectoryRepository.epoch
+                    if (!changed && !scan.incomplete) {
+                        LocalDirectoryRepository.remember(path, after, scan.rows, requestEpoch)
+                    }
+                    mainHandler.post {
+                        if (!localCurrent(request)) return@post
+                        isLoading = false
+                        localPrefixSort = null
+                        localPrefixHidden = null
+                        if (!LocalDirectoryRepository.observePermission()) {
+                            value = Failure(null, AccessDeniedException(path.toString()))
+                            return@post
+                        }
+                        // Never mark a known-mutated scan authoritative. It can
+                        // be displayed as a preview while one fresh scan runs.
+                        if (securityEpoch != LocalDirectoryRepository.securityEpoch) {
+                            value = Loading(null)
+                            if (localCurrent(request) && hasActiveObservers()) loadLocal()
+                            return@post
+                        }
+                        val refresh = changed || observedChangeDuringScan ||
+                            requestEpoch != LocalDirectoryRepository.epoch
+                        observedChangeDuringScan = false
+                        lastPublishedSecurityEpoch = LocalDirectoryRepository.securityEpoch
+                        value = when {
+                            refresh -> Loading(scan.rows)
+                            scan.incomplete -> Failure(scan.rows, IOException("Some files could not be read"))
+                            else -> Success(scan.rows)
+                        }
+                        if (refresh && localCurrent(request)) {
+                            if (hasActiveObservers()) loadLocal() else isChangedWhileInactive = true
+                        }
+                    }
+                } catch (e: Exception) {
+                    mainHandler.post {
+                        if (!localCurrent(request)) return@post
+                        isLoading = false
+                        localPrefixSort = null
+                        localPrefixHidden = null
+                        // Do not keep names on permission loss, unmounted or
+                        // replaced directory, or any failed authoritative scan.
+                        value = Failure(null, e)
+                    }
+                }
+            }
+        } catch (e: RejectedExecutionException) {
+            isLoading = false
+            value = Failure(null, e)
+            null
+        }
+    }
+
     private fun onChangeObserved() {
         if (closed) return
+        if (path.isLinuxPath) LocalDirectoryRepository.invalidate(path)
         if (hasActiveObservers()) {
             if (isLoading && path.isLinuxPath) observedChangeDuringScan = true else loadValue()
         } else {
@@ -117,6 +239,7 @@ class FileListLiveData(private val path: Path) : CloseableLiveData<Stateful<List
         closed = true
         ++generation
         observer.close()
-        future?.cancel(true)
+        if (path.isLinuxPath) LocalDirectoryRepository.cancel(future, LocalDirectoryRepository.io)
+        else future?.cancel(true)
     }
 }

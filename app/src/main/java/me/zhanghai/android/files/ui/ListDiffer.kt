@@ -46,58 +46,84 @@ class ListDiffer<T>(
                 updateCallback.onInserted(0, newList.size)
                 return
             }
-            val oldList = _list
-            val result = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-                override fun getOldListSize(): Int {
-                    return oldList.size
-                }
-
-                override fun getNewListSize(): Int {
-                    return newList.size
-                }
-
-                override fun areItemsTheSame(
-                    oldItemPosition: Int,
-                    newItemPosition: Int
-                ): Boolean {
-                    val oldItem: T? = oldList[oldItemPosition]
-                    val newItem: T? = newList[newItemPosition]
-                    return if (oldItem != null && newItem != null) {
-                        diffCallback.areItemsTheSame(oldItem, newItem)
-                    } else {
-                        oldItem == null && newItem == null
-                    }
-                }
-
-                override fun areContentsTheSame(
-                    oldItemPosition: Int,
-                    newItemPosition: Int
-                ): Boolean {
-                    val oldItem: T? = oldList[oldItemPosition]
-                    val newItem: T? = newList[newItemPosition]
-                    return if (oldItem != null && newItem != null) {
-                        diffCallback.areContentsTheSame(oldItem, newItem)
-                    } else if (oldItem == null && newItem == null) {
-                        true
-                    } else {
-                        throw AssertionError()
-                    }
-                }
-
-                override fun getChangePayload(
-                    oldItemPosition: Int,
-                    newItemPosition: Int
-                ): Any? {
-                    val oldItem: T? = oldList[oldItemPosition]
-                    val newItem: T? = newList[newItemPosition]
-                    return if (oldItem != null && newItem != null) {
-                        diffCallback.getChangePayload(oldItem, newItem)
-                    } else {
-                        throw AssertionError()
-                    }
-                }
-            })
-            _list = newList
-            result.dispatchUpdatesTo(updateCallback)
+            applyPrepared(prepare(_list, newList))
         }
+
+    class Prepared<T> internal constructor(
+        internal val oldList: List<T>, internal val newList: List<T>,
+        internal val result: DiffUtil.DiffResult?
+    )
+
+    /** Pure computation over immutable snapshots; safe on a worker. */
+    fun prepare(oldList: List<T>, newList: List<T>): Prepared<T> {
+        if (oldList === newList || oldList.isEmpty() || newList.isEmpty()) {
+            return Prepared(oldList, newList, null)
+        }
+        val result = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int {
+                return oldList.size
+            }
+
+            override fun getNewListSize(): Int {
+                return newList.size
+            }
+
+            override fun areItemsTheSame(
+                oldItemPosition: Int,
+                newItemPosition: Int
+            ): Boolean {
+                val oldItem: T? = oldList[oldItemPosition]
+                val newItem: T? = newList[newItemPosition]
+                return if (oldItem != null && newItem != null) {
+                    diffCallback.areItemsTheSame(oldItem, newItem)
+                } else {
+                    oldItem == null && newItem == null
+                }
+            }
+
+            override fun areContentsTheSame(
+                oldItemPosition: Int,
+                newItemPosition: Int
+            ): Boolean {
+                val oldItem: T? = oldList[oldItemPosition]
+                val newItem: T? = newList[newItemPosition]
+                return if (oldItem != null && newItem != null) {
+                    diffCallback.areContentsTheSame(oldItem, newItem)
+                } else if (oldItem == null && newItem == null) {
+                    true
+                } else {
+                    throw AssertionError()
+                }
+            }
+
+            override fun getChangePayload(
+                oldItemPosition: Int,
+                newItemPosition: Int
+            ): Any? {
+                val oldItem: T? = oldList[oldItemPosition]
+                val newItem: T? = newList[newItemPosition]
+                return if (oldItem != null && newItem != null) {
+                    diffCallback.getChangePayload(oldItem, newItem)
+                } else {
+                    throw AssertionError()
+                }
+            }
+        })
+        return Prepared(oldList, newList, result)
+    }
+
+    /** Main-thread commit only if the exact old snapshot still owns the adapter. */
+    fun applyPrepared(prepared: Prepared<T>): Boolean {
+        if (_list !== prepared.oldList) return false
+        val old = _list
+        val new = prepared.newList
+        if (old === new || old.isEmpty() && new.isEmpty()) return true
+        _list = new
+        when {
+            old.isEmpty() -> updateCallback.onInserted(0, new.size)
+            new.isEmpty() -> updateCallback.onRemoved(0, old.size)
+            else -> checkNotNull(prepared.result).dispatchUpdatesTo(updateCallback)
+        }
+        return true
+    }
 }

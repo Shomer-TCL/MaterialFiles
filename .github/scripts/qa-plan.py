@@ -62,6 +62,7 @@ def inventory():
         "picker": ["picking_for_another_app", "picker_left_open", "folder_in_another_apps_task", "zip_by_every_name"],
         "editor": ["unsaved_text_is_kept", "second_window"],
         "performance": ["local_search_latest_query", "local_selection_copy_checksum"],
+        "large-directories": ["local_directory_responsiveness"],
     }
     expected = ways + orders + checks
     assigned = [case for cases in groups.values() for case in cases]

@@ -53,4 +53,21 @@ class ListDifferAppendTest {
         assertSame(first, differ.list[0])
         assertSame(second, differ.list[1])
     }
+
+    @Test
+    fun workerPreparedResultCannotReplaceNewOwner() {
+        val notifications = mutableListOf<String>()
+        val differ = ListDiffer(object : ListUpdateCallback {
+            override fun onInserted(position: Int, count: Int) { notifications += "insert:$count" }
+            override fun onRemoved(position: Int, count: Int) { notifications += "remove:$count" }
+            override fun onMoved(fromPosition: Int, toPosition: Int) { notifications += "move" }
+            override fun onChanged(position: Int, count: Int, payload: Any?) { notifications += "change" }
+        }, callback)
+        val old = differ.list
+        val late = differ.prepare(old, listOf(Entry(1, "old route")))
+        differ.list = listOf(Entry(2, "new route"))
+        assertFalse(differ.applyPrepared(late))
+        assertEquals(listOf(Entry(2, "new route")), differ.list)
+        assertEquals(listOf("insert:1"), notifications)
+    }
 }

@@ -10,6 +10,7 @@ import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.compat.reversedCompat
 import me.zhanghai.android.files.file.FileItem
 import java.util.IdentityHashMap
+import java.text.CollationKey
 
 @Parcelize
 data class FileSortOptions(
@@ -17,7 +18,20 @@ data class FileSortOptions(
     val order: Order,
     val isDirectoriesFirst: Boolean
 ) : Parcelable {
+    /** Exact name-order prefix for the local directory's lightweight classification pass. */
+    fun <T> createNameComparator(
+        key: (T) -> CollationKey, directory: (T) -> Boolean
+    ): Comparator<T> {
+        var comparator = compareBy<T> {
+            NAME_UNIMPORTANT_PREFIXES.any { prefix -> key(it).sourceString.startsWith(prefix) }
+        }.thenBy(key)
+        if (order == Order.DESCENDING) comparator = comparator.reversedCompat()
+        if (isDirectoriesFirst) comparator = compareBy<T>(directory).reversedCompat().then(comparator)
+        return comparator
+    }
+
     fun createComparator(): Comparator<FileItem> {
+        if (by == By.NAME) return createNameComparator({ it.nameCollationKey }, { it.attributes.isDirectory })
         var comparator = compareBy<FileItem> {
             NAME_UNIMPORTANT_PREFIXES.any { prefix -> it.nameCollationKey.sourceString.startsWith(prefix) }
         }.thenBy { it.nameCollationKey }

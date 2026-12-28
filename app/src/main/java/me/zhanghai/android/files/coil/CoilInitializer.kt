@@ -14,7 +14,9 @@ import coil.decode.SvgDecoder
 import me.zhanghai.android.files.app.application
 
 fun initializeCoil() {
-    Coil.setImageLoader(
+    // Register the factory before activity creation but construct the decoder
+    // pipeline only for the first actual thumbnail/icon request.
+    Coil.setImageLoader {
         ImageLoader.Builder(application)
             .components {
                 add(AppIconApplicationInfoKeyer())
@@ -33,5 +35,5 @@ fun initializeCoil() {
                 add(SvgDecoder.Factory(false))
             }
             .build()
-    )
+    }
 }

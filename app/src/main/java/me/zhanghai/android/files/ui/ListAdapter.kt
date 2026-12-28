@@ -39,6 +39,12 @@ abstract class ListAdapter<T, VH : RecyclerView.ViewHolder>(
 
     protected fun appendIfSamePrefix(list: List<T>): Boolean = listDiffer.appendIfSamePrefix(list)
 
+    protected fun prepareList(old: List<T>, new: List<T>): ListDiffer.Prepared<T> =
+        listDiffer.prepare(old, new)
+
+    protected fun applyPreparedList(prepared: ListDiffer.Prepared<T>): Boolean =
+        listDiffer.applyPrepared(prepared)
+
     open fun clear() {
         listDiffer.list = emptyList()
     }

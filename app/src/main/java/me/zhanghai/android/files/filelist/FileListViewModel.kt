@@ -62,11 +62,18 @@ class FileListViewModel : ViewModel() {
     }
 
     private val _fileListLiveData =
-        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData)
+        FileListSwitchMapLiveData(currentPathLiveData, _searchStateLiveData, ::currentLocalSort)
+
+    private fun currentLocalSort(): FileSortOptions? = sortOptionsLiveData.value
     val fileListLiveData: LiveData<Stateful<List<FileItem>>>
         get() = _fileListLiveData
     val fileListStateful: Stateful<List<FileItem>>
         get() = _fileListLiveData.valueCompat
+    val fileListSourcePath: Path? get() = _fileListLiveData.currentSourcePath
+    val localPrefixSort: FileSortOptions?
+        get() = _fileListLiveData.localPrefixSort
+    val localPrefixHidden: Boolean?
+        get() = _fileListLiveData.localPrefixHidden
 
     fun reload() {
         val path = currentPath
@@ -243,11 +250,15 @@ class FileListViewModel : ViewModel() {
 
     private class FileListSwitchMapLiveData(
         private val pathLiveData: LiveData<Path>,
-        private val searchStateLiveData: LiveData<SearchState>
+        private val searchStateLiveData: LiveData<SearchState>,
+        private val sortOptions: () -> FileSortOptions?
     ) : MediatorLiveData<Stateful<List<FileItem>>>(), Closeable {
         private var liveData: CloseableLiveData<Stateful<List<FileItem>>>? = null
         private var sourcePath: Path? = null
+        val currentSourcePath: Path? get() = sourcePath
         private var sourceSearch: SearchState? = null
+        val localPrefixSort: FileSortOptions? get() = (liveData as? FileListLiveData)?.localPrefixSort
+        val localPrefixHidden: Boolean? get() = (liveData as? FileListLiveData)?.localPrefixHidden
 
         init {
             addSource(pathLiveData) { updateSource() }
@@ -271,7 +282,7 @@ class FileListViewModel : ViewModel() {
             val liveData = if (searchState.isSearching) {
                 SearchFileListLiveData(path, searchState.query)
             } else {
-                FileListLiveData(path)
+                FileListLiveData(path, sortOptions)
             }
             this.liveData = liveData
             addSource(liveData) { value = it }

@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import tarfile
 import time
 import zipfile
 from pathlib import Path
@@ -385,7 +386,8 @@ def local_selection_copy_checksum():
     open_performance_fixture(root)
     tap(eventually("source directory row", lambda: visible("from")))
     eventually("sole selected-file candidate", lambda: visible(filename))
-    tap(eventually("sole file's real select icon", lambda: resource("iconLayout")))
+    tap(eventually("sole file's real select icon", lambda: (
+        item if (item := resource("iconLayout")) and item.get("enabled") == "true" else None)))
     eventually("selection toolbar Copy action", lambda: control("action_copy", "Copy"))
     shot("perf-copy-selected")
 
@@ -394,11 +396,13 @@ def local_selection_copy_checksum():
     adb("shell", f"printf other > {source}/{unselected}")
     eventually("observed directory update", lambda: visible(unselected))
     eventually("original file still listed", lambda: visible(filename))
-    tap(eventually("Copy action retained across refreshed list", lambda: control("action_copy", "Copy")))
+    tap(eventually("Copy action retained across refreshed list", lambda: (
+        item if (item := control("action_copy", "Copy")) and item.get("enabled") == "true" else None)))
     eventually("one selected file prepared for copying", lambda: visible("Copying 1"))
     key("KEYCODE_BACK")
     tap(eventually("destination directory row", lambda: visible("to")))
-    tap(eventually("real Paste action", lambda: control("action_paste", "Paste")))
+    tap(eventually("real Paste action", lambda: (
+        item if (item := control("action_paste", "Paste")) and item.get("enabled") == "true" else None)))
 
     def checksum(path):
         output = adb("shell", "sha256sum", path, check=False).split()
@@ -416,8 +420,77 @@ def local_selection_copy_checksum():
     shot("perf-copy-verified")
 
 
+def local_directory_responsiveness():
+    """Independent synthetic scales, exact route ownership and replacement invalidation."""
+    root = DIRECTORY + "/shomer-perf-list-" + str(time.time_ns())
+    adb("shell", "mkdir", "-p", root)
+    with tempfile.TemporaryDirectory() as temp:
+        archive = Path(temp) / "rows.tar"
+        with tarfile.open(archive, "w") as tar:
+            for count in (100, 1000, 10000):
+                folder = f"scale-{count}"
+                for name in (folder, folder + "/a-folder"):
+                    info = tarfile.TarInfo(name)
+                    info.type = tarfile.DIRTYPE
+                    info.mode = 0o755
+                    tar.addfile(info)
+                for index in range(count):
+                    info = tarfile.TarInfo(f"{folder}/row{index:05d}-{count}.txt")
+                    info.size = 1
+                    tar.addfile(info, io.BytesIO(b"x"))
+        target = "/data/local/tmp/shomer-list-fixture.tar"
+        adb("push", str(archive), target)
+        adb("shell", f"tar -xf {target} -C {root}; rm -f {target}")
+    open_performance_fixture(root)
+    for count in (100, 1000, 10000):
+        label = f"scale-{count}"
+        row = f"row00000-{count}.txt"
+        start = time.monotonic()
+        tap(eventually("exact synthetic directory", lambda: visible(label)))
+        eventually("first real ordered directory", lambda: visible("a-folder"))
+        print(f"Local synthetic scale {count}: first visible folder elapsed {time.monotonic()-start:.2f}s")
+        eventually("first real file of the same route", lambda: visible(row), seconds=90)
+        # On the largest folder return while metadata may still be loading.
+        key("KEYCODE_BACK")
+        eventually("parent route restored", lambda: visible(label))
+        if visible(row):
+            raise RuntimeError("Departed directory rows survived a route change")
+        for _ in range(2):
+            if visible(row):
+                raise RuntimeError("Late directory scan replaced the current route")
+    # Re-enter the warm 100-row directory, and replace a selected same-name
+    # file with a new inode while preserving the original for verification.
+    tap(eventually("warm directory", lambda: visible("scale-100")))
+    row = "row00000-100.txt"
+    node = eventually("real file row", lambda: visible(row))
+    # The row itself is known exact, the first icon belongs to a folder, so
+    # use the second item's icon rather than selecting the directory.
+    def file_icon():
+        current = visible(row)
+        if not current:
+            return None
+        bounds = current["bounds"]
+        y = int(re.findall(r"\d+", bounds)[1])
+        for icon in nodes():
+            if icon.get("resource-id", "").endswith(":id/iconLayout"):
+                coords = list(map(int, re.findall(r"\d+", icon["bounds"])))
+                if len(coords) == 4 and coords[1] <= y < coords[3] and icon.get("enabled") == "true":
+                    return icon
+        return None
+    tap(eventually("file-specific selectable icon", file_icon, seconds=90))
+    eventually("file selection toolbar", lambda: control("action_copy", "Copy"))
+    source = root + "/scale-100/" + row
+    adb("shell", f"mv {source} {source}.original; printf changed > {source}")
+    eventually("same-name replacement dropped old selection", lambda: not control("action_copy", "Copy"))
+    if adb("shell", "cat", source + ".original") != "x":
+        raise RuntimeError("Original synthetic file was altered")
+    if adb("shell", "cat", source) != "changed":
+        raise RuntimeError("Replacement synthetic file was altered")
+    shot("perf-list-replacement")
+
+
 CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
-          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum)
+          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness)
 
 
 def attempt(name, action):

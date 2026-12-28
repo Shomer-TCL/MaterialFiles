@@ -88,6 +88,11 @@ object LocalPathPolicy {
         if (privateRoots.any { pathString.isAtOrUnder(it) }) {
             return true
         }
+        // The primary root is already unconditionally in getStorageRoots().
+        // Avoid a second StorageManager binder query for every primary path.
+        if (pathString.isAtOrUnder(primaryRoot) || PRIMARY_ALIASES.any { pathString.isAtOrUnder(it) }) {
+            return true
+        }
         if (isStoragePath(pathString, getStorageRoots())) {
             return true
         }
@@ -108,7 +113,7 @@ object LocalPathPolicy {
             return false
         }
         val pathString = normalize(path)
-        return pathString in getStorageRoots()
+        return pathString == primaryRoot || pathString in getStorageRoots()
     }
 
     /**
@@ -139,6 +144,9 @@ object LocalPathPolicy {
                 pathString = primaryRoot + pathString.substring(alias.length)
                 break
             }
+        }
+        if (pathString.isAtOrUnder(primaryRoot)) {
+            return if (pathString == normalize(path)) path else path.fileSystem.getPath(pathString)
         }
         var roots = getStorageRoots()
         if (roots.none { pathString.isAtOrUnder(it) }) {

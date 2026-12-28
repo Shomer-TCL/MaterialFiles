@@ -35,6 +35,7 @@ import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
+import me.zhanghai.android.files.ui.ListDiffer
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
 import me.zhanghai.android.files.util.isKeypadDevice
@@ -47,6 +48,16 @@ class FileListAdapter(
     private val listener: Listener
 ) : AnimatedListAdapter<FileItem, FileListAdapter.ViewHolder>(CALLBACK), PopupTextProvider {
     private var isSearching = false
+    var localDirectoryMode = false
+
+    /** While cached/prefix rows are displayed, only validated navigation may
+     * be requested. Selection and context actions wait for the fresh list. */
+    var localActionsReady = true
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyItemRangeChanged(0, itemCount, PAYLOAD_STATE_CHANGED)
+        }
 
     private lateinit var _viewType: FileViewType
     var viewType: FileViewType
@@ -63,7 +74,7 @@ class FileListAdapter(
         get() = _sortOptions
         set(value) {
             _sortOptions = value
-            if (!isSearching) {
+            if (!isSearching && !localDirectoryMode) {
                 val sortedList = list.sortedWith(value.createComparator())
                 super.replace(sortedList, true)
                 rebuildFilePositionMap()
@@ -78,7 +89,7 @@ class FileListAdapter(
 
     private val selectedFiles = fileItemSetOf()
 
-    private val filePositionMap = mutableMapOf<Path, Int>()
+    private var filePositionMap = mutableMapOf<Path, Int>()
 
     private lateinit var _nameEllipsize: TextUtils.TruncateAt
     var nameEllipsize: TextUtils.TruncateAt
@@ -111,7 +122,7 @@ class FileListAdapter(
     }
 
     private fun selectFile(file: FileItem) {
-        if (!isFileSelectable(file)) {
+        if (localDirectoryMode && !localActionsReady || !isFileSelectable(file)) {
             return
         }
         val selected = file in selectedFiles
@@ -128,6 +139,7 @@ class FileListAdapter(
     }
 
     fun selectAllFiles() {
+        if (localDirectoryMode && !localActionsReady) return
         val files = fileItemSetOf()
         for (index in 0..<itemCount) {
             val file = getItem(index)
@@ -177,6 +189,35 @@ class FileListAdapter(
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
     }
+
+    data class LocalPresentation(
+        val ordered: List<FileItem>, val positions: MutableMap<Path, Int>,
+        val directoryCount: Int, val fileCount: Int, val diff: ListDiffer.Prepared<FileItem>
+    )
+
+    /** All filtering, sort, count, position map and DiffUtil work off main. */
+    fun prepareLocalPresentation(
+        old: List<FileItem>, raw: List<FileItem>, showHidden: Boolean, sort: FileSortOptions
+    ): LocalPresentation {
+        val visible = if (showHidden) raw else raw.filterNot { it.isHidden }
+        val ordered = visible.sortedWith(sort.createComparator())
+        val directories = raw.count { it.attributes.isDirectory }
+        return LocalPresentation(ordered,
+            ordered.mapIndexed { index, item -> item.path to index }.toMap(mutableMapOf()),
+            directories, raw.size - directories, prepareList(old, ordered))
+    }
+
+    fun applyLocalPresentation(presentation: LocalPresentation): Boolean {
+        if (!localDirectoryMode) return false
+        if (list !== presentation.diff.oldList) return false
+        isSearching = false
+        filePositionMap = presentation.positions
+        return applyPreparedList(presentation.diff)
+    }
+
+    fun findDisplayedFile(path: Path): FileItem? =
+        filePositionMap[path]?.takeIf { it in 0..<itemCount }?.let(::getItem)
+    fun findDisplayedPosition(path: Path): Int? = filePositionMap[path]
 
     private fun rebuildFilePositionMap() {
         filePositionMap.clear()
@@ -242,7 +283,8 @@ class FileListAdapter(
         val isDirectory = file.attributes.isDirectory
         val isEnabled = isFileSelectable(file) || isDirectory
         holder.itemLayout.isEnabled = isEnabled
-        holder.menuButton.isEnabled = isEnabled
+        holder.menuButton.isEnabled = isEnabled && (!localDirectoryMode || localActionsReady)
+        holder.iconLayout.isEnabled = !localDirectoryMode || localActionsReady
         val menu = holder.popupMenu.menu
         val path = file.path
         val hasPickOptions = pickOptions != null
@@ -367,6 +409,7 @@ class FileListAdapter(
         menu.findItem(R.id.action_archive).isVisible = !isArchivePath
         menu.findItem(R.id.action_add_bookmark).isVisible = isDirectory
         holder.popupMenu.setOnMenuItemClickListener {
+            if (localDirectoryMode && !localActionsReady) return@setOnMenuItemClickListener false
             when (it.itemId) {
                 R.id.action_open_with -> {
                     listener.openFileWith(file)
