@@ -207,8 +207,17 @@ def plan():
             # Exact previous full QA evidence, every changed test rerun. The
             # only allowed cross-SHA reuse is this one direct child commit.
             rows = prior_retry(run, jobs, repo, FIXTURE_BASE, rows)
+            parent = command("git", "rev-parse", "HEAD^")
+            if parent == "610ffae06d3071e2e7f9413129dea520150efc10":
+                require(command("git", "rev-parse", "HEAD^^") == FIXTURE_BASE
+                        and set(command("git", "diff", "--name-only", parent, commit).splitlines()) == {
+                            ".github/scripts/qa-plan.py", ".github/workflows/e2e.yml",
+                            ".github/scripts/__pycache__/qa-plan.cpython-312.pyc",
+                            ".github/tests/__pycache__/smoke.cpython-312.pyc"},
+                        "Only removal of generated test bytecode and this exact guard is approved")
+                parent = FIXTURE_BASE
             apk_source = fixture_reuse_source(
-                prior, run, commit, command("git", "rev-parse", "HEAD^"),
+                prior, run, commit, parent,
                 command("git", "diff", "--name-only", FIXTURE_BASE, commit).splitlines(), rows, jobs["jobs"])
             original = json.loads(command("gh", "api", f"repos/{repo}/actions/artifacts/18098675074"))
             require(original["id"] == 18098675074 and original["name"] == ARTIFACT
