@@ -5,23 +5,26 @@ on:
       only:
         description: "Only these openings and checks of one_copy.py, with commas (empty: all)"
         default: ''
+      reuse_failed_run:
+        description: Retry failed groups from exact completed full QA run without recompiling
+        default: ''
   push:
     branches: [master]
     paths: [.github/workflows/e2e.yml]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  android-e2e:
+  plan:
+    name: Plan mandatory Android 11 groups
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    env:
-      ANDROID_SERIAL: emulator-5554
-      ONLY: ${{ inputs.only }}
-      IMAGE: system-images;android-30;default;x86_64
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      apk_run: ${{ steps.plan.outputs.apk_run }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -29,17 +32,34 @@ jobs:
             /*
             !/signing.gradle
             !/signing.properties
-      - name: Restore Gradle and pinned Maven dependency caches
-        id: shomer_dependencies
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      - name: Verify QA guard and Maven retry policy
+        run: |
+          python3 .github/scripts/test-qa-plan.py
+          bash .github/scripts/test-retry-maven-429.sh
+      - name: Plan full or exact failed groups
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ inputs.reuse_failed_run }}
+          ONLY: ${{ inputs.only }}
+        run: python3 .github/scripts/qa-plan.py plan
+
+  build:
+    name: Build and package exact QA APKs
+    needs: plan
+    if: ${{ !inputs.reuse_failed_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          path: |
-            ~/.gradle/caches/modules-2/files-2.1
-            ~/.gradle/caches/modules-2/metadata-*
-            ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: shomer-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.6.0-agp9.4.1-e2e-android-e2e-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.properties', '**/*.versions.toml', '**/gradle.lockfile', 'gradle/**', '.github/upstream-commit', 'patches/**', '.github/workflows/e2e.yml') }}
-          restore-keys: |
-            shomer-deps-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-gradle9.6.0-agp9.4.1-e2e-android-e2e-
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/signing.gradle
+            !/signing.properties
+      - uses: ./.github/actions/gradle-cache
       - name: Set up SDK and build debug APK with an ephemeral key
         shell: bash
         run: |
@@ -48,7 +68,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$sdk/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;30.0.16248370' platform-tools emulator "$IMAGE"
+          "$sdk/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0' 'ndk;30.0.16248370' platform-tools
           # Only alter this disposable checkout. Normal local/release signing is unchanged.
           python3 - <<'PY'
           from pathlib import Path
@@ -62,16 +82,60 @@ jobs:
           path.write_text(text, encoding="utf-8")
           PY
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
-      - name: Save dependency cache from trusted successful build
-        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && steps.shomer_dependencies.outputs.cache-hit != 'true'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+          bash .github/scripts/retry-maven-429.sh gradle --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug
+      - name: Build fixture asker once
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash .github/tests/asker/build.sh "$RUNNER_TEMP/helper.apk"
+      - name: Package exact immutable app and fixture APKs
+        run: python3 .github/scripts/qa-plan.py package "$GITHUB_SHA" app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/helper.apk" "$RUNNER_TEMP/qa-apks"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          path: |
-            ~/.gradle/caches/modules-2/files-2.1
-            ~/.gradle/caches/modules-2/metadata-*
-            ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: ${{ steps.shomer_dependencies.outputs.cache-primary-key }}
+          name: qa-apks
+          path: ${{ runner.temp }}/qa-apks
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  native:
+    name: Android 11 / ${{ matrix.group }}
+    needs: [plan, build]
+    if: ${{ always() && needs.plan.result == 'success' && ((inputs.reuse_failed_run && needs.build.result == 'skipped') || (!inputs.reuse_failed_run && needs.build.result == 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      GROUP: ${{ matrix.group }}
+      ONLY: ${{ matrix.only }}
+      APK_RUN: ${{ needs.plan.outputs.apk_run }}
+      ANDROID_SERIAL: emulator-5554
+      IMAGE: system-images;android-30;default;x86_64
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/signing.gradle
+            !/signing.properties
+      - name: Download and verify the exact shared APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/qa-apks"
+          gh run download "$APK_RUN" --repo "$GITHUB_REPOSITORY" --name qa-apks --dir "$RUNNER_TEMP/qa-apks"
+          python3 .github/scripts/qa-plan.py verify "$GITHUB_SHA" "$RUNNER_TEMP/qa-apks"
+          mkdir -p app/build/outputs/apk/debug
+          cp "$RUNNER_TEMP/qa-apks/app.apk" app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-30/default/x86_64
+          key: shomer-android11-aosp-v1-${{ runner.os }}-${{ runner.arch }}
       - name: Free runner disk for the emulator
         # The emulator needs about 7.4 GB for its default data partition; runners now
         # have 4-7 GB free. Drop preinstalled toolchains this job never uses.
@@ -81,6 +145,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator "$IMAGE"
           test -c /dev/kvm
           sudo chown "$(id -u):$(id -g)" /dev/kvm
           # Current runner images write AVDs where the emulator does not look; pin one place for both.
@@ -111,15 +176,44 @@ jobs:
           adb shell svc wifi disable
           adb shell svc data disable
           adb install "app/build/outputs/apk/debug/app-debug.apk"
-          python3 .github/tests/smoke.py || { adb logcat -d -s AndroidRuntime; exit 1; }
-          # The flip phone's own screen size from here on.
-          adb shell wm size 240x320
-          bash .github/tests/asker/build.sh "$RUNNER_TEMP/asker.apk"
-          python3 .github/tests/one_copy.py "$RUNNER_TEMP/asker.apk" "$RUNNER_TEMP/shots" "$ONLY" || { adb logcat -d -s AndroidRuntime; exit 1; }
-      - name: Keep the screenshots
+          if [[ "$GROUP" == setup || "$GROUP" == selected ]]; then
+            python3 .github/tests/smoke.py || { adb logcat -d -s AndroidRuntime; exit 1; }
+          else
+            adb shell appops set --uid com.shomer.files MANAGE_EXTERNAL_STORAGE allow
+          fi
+          if [[ "$GROUP" != setup ]]; then
+            adb shell wm size 240x320
+            python3 .github/tests/one_copy.py "$RUNNER_TEMP/qa-apks/helper.apk" "$RUNNER_TEMP/shots" "$ONLY" || { adb logcat -d -s AndroidRuntime; exit 1; }
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: screenshots
-          path: ${{ runner.temp }}/shots
+          name: diagnostics-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/shomer-emulator.log
           if-no-files-found: ignore
+
+  full-qa:
+    name: All mandatory Android 11 groups passed
+    needs: [plan, build, native]
+    if: ${{ always() && !inputs.reuse_failed_run && !inputs.only }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test '${{ needs.plan.result }}' = success && test '${{ needs.build.result }}' = success && test '${{ needs.native.result }}' = success
+
+  retest-qa:
+    name: Verified original APKs and failed groups passed
+    needs: [plan, build, native]
+    if: ${{ always() && inputs.reuse_failed_run }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test '${{ needs.plan.result }}' = success && test '${{ needs.build.result }}' = skipped && test '${{ needs.native.result }}' = success
+
+  selected-qa:
+    name: Selected Android 11 checks passed
+    needs: [plan, build, native]
+    if: ${{ always() && inputs.only && !inputs.reuse_failed_run }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test '${{ needs.plan.result }}' = success && test '${{ needs.build.result }}' = success && test '${{ needs.native.result }}' = success
