@@ -489,8 +489,50 @@ def local_directory_responsiveness():
     shot("perf-list-replacement")
 
 
+def local_cross_folder_selection():
+    """Selection intentionally spans folders, and Copy validates each exact source."""
+    root = DIRECTORY + "/shomer-perf-cross-" + str(time.time_ns())
+    adb("shell", f"mkdir -p {root}/child {root}/target; printf first > {root}/parent.txt; "
+                 f"printf second > {root}/child/child.txt")
+    open_performance_fixture(root)
+
+    def select_named(name):
+        def icon():
+            row = visible(name)
+            if not row:
+                return None
+            y = int(re.findall(r"\d+", row["bounds"])[1])
+            for n in nodes():
+                if n.get("resource-id", "").endswith(":id/iconLayout"):
+                    b = list(map(int, re.findall(r"\d+", n["bounds"])))
+                    if len(b) == 4 and b[1] <= y < b[3] and n.get("enabled") == "true":
+                        return n
+            return None
+        tap(eventually("exact file selectable", icon, seconds=90))
+
+    select_named("parent.txt")
+    eventually("first selection toolbar", lambda: control("action_copy", "Copy"))
+    folder = eventually("child directory", lambda: visible("child"))
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", folder["bounds"]))
+    x, y = (x1+x2)//2, (y1+y2)//2
+    # Existing selection-mode long press opens a folder rather than toggling it.
+    adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "850")
+    eventually("child list reached", lambda: visible("child.txt"))
+    select_named("child.txt")
+    tap(eventually("Copy across folders enabled", lambda:
+        item if (item := control("action_copy", "Copy")) and item.get("enabled") == "true" else None))
+    eventually("both exact sources on clipboard", lambda: visible("Copying 2"))
+    key("KEYCODE_BACK")
+    tap(eventually("destination directory", lambda: visible("target")))
+    tap(eventually("Paste both sources", lambda:
+        item if (item := control("action_paste", "Paste")) and item.get("enabled") == "true" else None))
+    eventually("both original contents copied", lambda:
+        adb("shell", "cat", root + "/target/parent.txt", check=False) == "first" and
+        adb("shell", "cat", root + "/target/child.txt", check=False) == "second", seconds=60)
+
+
 CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
-          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness)
+          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection)
 
 
 def attempt(name, action):

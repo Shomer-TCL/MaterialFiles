@@ -192,6 +192,7 @@ class FileListAdapter(
 
     data class LocalPresentation(
         val ordered: List<FileItem>, val positions: MutableMap<Path, Int>,
+        val rawByPath: Map<Path, FileItem>,
         val directoryCount: Int, val fileCount: Int, val diff: ListDiffer.Prepared<FileItem>
     )
 
@@ -204,6 +205,7 @@ class FileListAdapter(
         val directories = raw.count { it.attributes.isDirectory }
         return LocalPresentation(ordered,
             ordered.mapIndexed { index, item -> item.path to index }.toMap(mutableMapOf()),
+            raw.associateBy { it.path },
             directories, raw.size - directories, prepareList(old, ordered))
     }
 

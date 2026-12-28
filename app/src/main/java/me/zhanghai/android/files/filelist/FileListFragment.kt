@@ -197,6 +197,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private var displayedLocalRoute: Path? = null
     private var seenStorageEpoch = LocalDirectoryRepository.securityEpoch
     private var resumedOnce = false
+    private var localCompletion = LocalDirectoryCompletion.ADVISORY_OR_FAILED
 
     private fun isLocalDirectory(): Boolean =
         viewModel.currentPathLiveData.value?.isLinuxPath == true && !viewModel.searchState.isSearching
@@ -879,7 +880,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         displayedLocalRoute = if (path.isLinuxPath) path else null
         adapter.localDirectoryMode = path.isLinuxPath && !viewModel.searchState.isSearching
-        if (changed || !adapter.localDirectoryMode) adapter.localActionsReady = !adapter.localDirectoryMode
+        if (changed || !adapter.localDirectoryMode) {
+            setLocalActionsReady(if (adapter.localDirectoryMode)
+                LocalDirectoryCompletion.ADVISORY_OR_FAILED else LocalDirectoryCompletion.COMPLETE)
+        }
         updateOverlayToolbar()
         updateBottomToolbar()
     }
@@ -905,7 +909,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             cancelLocalAction()
             cancelLocalPresentation(true)
             adapter.localDirectoryMode = false
-            adapter.localActionsReady = true
+            setLocalActionsReady(LocalDirectoryCompletion.COMPLETE)
         }
         val files = stateful.value
         val isSearching = viewModel.searchState.isSearching
@@ -941,11 +945,17 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
-    private fun setLocalActionsReady(ready: Boolean) {
+    private fun setLocalActionsReady(completion: LocalDirectoryCompletion) {
+        localCompletion = completion
+        val ready = completion.allowsVerifiedActions
         adapter.localActionsReady = ready
         if (overlayActionMode.isActive) {
             val menu = overlayActionMode.menu
             for (index in 0 until menu.size()) menu.getItem(index).isEnabled = ready
+            menu.findItem(R.id.action_select_all)?.isEnabled = completion.allowsSelectAll
+        }
+        if (this::menuBinding.isInitialized) {
+            menuBinding.selectAllItem.isEnabled = completion.allowsSelectAll
         }
         if (bottomActionMode.isActive) {
             val menu = bottomActionMode.menu
@@ -960,7 +970,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (viewModel.fileListSourcePath != viewModel.currentPath) return
         val files = stateful.value
         val granted = LocalDirectoryRepository.permissionGranted()
-        setLocalActionsReady(false)
+        setLocalActionsReady(LocalDirectoryCompletion.ADVISORY_OR_FAILED)
         binding.progress.fadeToVisibilityUnsafe(false)
         binding.emptyView.fadeToVisibilityUnsafe(false)
         binding.toolbar.setSubtitle(if (stateful is Failure || !granted) R.string.error else R.string.loading)
@@ -1015,20 +1025,38 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         return@post
                     }
                     displayedFiles = files
-                    setLocalActionsReady(stateful is Success)
+                    val completion = LocalDirectoryCompletion.from(stateful)
+                    setLocalActionsReady(completion)
                     binding.swipeRefreshLayout.isRefreshing = stateful is Loading && owner.itemCount > 0
                     binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && owner.itemCount == 0)
-                    if (stateful is Success) {
-                        binding.toolbar.subtitle = getSubtitle(prepared.directoryCount, prepared.fileCount)
+                    if (completion.allowsVerifiedActions) {
+                        if (completion == LocalDirectoryCompletion.PARTIAL) {
+                            binding.toolbar.setSubtitle(R.string.file_list_partial_read)
+                            if (owner.itemCount == 0) {
+                                binding.errorText.setText(R.string.file_list_partial_read)
+                                binding.errorText.fadeToVisibilityUnsafe(true)
+                            }
+                        } else {
+                            binding.toolbar.subtitle = getSubtitle(prepared.directoryCount, prepared.fileCount)
+                        }
                         // Retain a selection only if the exact same file evidence
                         // still exists in the fresh authoritative snapshot.
                         val selections = viewModel.selectedFiles
                         if (selections.isNotEmpty()) {
                             val kept = fileItemSetOf()
                             for (selected in selections) {
-                                val current = owner.findDisplayedFile(selected.path)
+                                // Selection spans folders by design. Only the current
+                                // directory scan can prove a direct child's absence;
+                                // a partial scan cannot prove an omitted child's absence.
+                                if (selected.path.parent != route) {
+                                    kept.add(selected)
+                                    continue
+                                }
+                                val current = prepared.rawByPath[selected.path]
                                 if (current != null && LocalDirectoryRepository.sameEvidence(selected, current)) {
                                     kept.add(current)
+                                } else if (current == null && completion == LocalDirectoryCompletion.PARTIAL) {
+                                    kept.add(selected)
                                 }
                             }
                             if (kept.size != selections.size) viewModel.replaceSelectedFiles(kept)
@@ -1257,6 +1285,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         val pickOptions = viewModel.pickOptions
         menuBinding.selectAllItem.isVisible = pickOptions == null || pickOptions.allowMultiple
+        menuBinding.selectAllItem.isEnabled = !isLocalDirectory() || localCompletion.allowsSelectAll
     }
 
     private fun pickFiles(files: FileItemSet) {
@@ -1346,6 +1375,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
         }
+        if (isLocalDirectory()) {
+            val menu = overlayActionMode.menu
+            for (index in 0 until menu.size()) menu.getItem(index).isEnabled = localCompletion.allowsVerifiedActions
+            menu.findItem(R.id.action_select_all)?.isEnabled = localCompletion.allowsSelectAll
+        }
         if (requireContext().isKeypadDevice) {
             overlayActionMode.menu.moveAllItemsToOverflow()
         }
@@ -1373,7 +1407,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (!isLocalDirectory()) return runOverlayAction(item, viewModel.selectedFiles)
         val selected = fileItemSetOf().apply { addAll(viewModel.selectedFiles) }
         if (item.itemId == R.id.action_select_all) return runOverlayAction(item, selected)
-        verifyLocalAction(selected) {
+        verifyLocalAction(selected, requireDisplayed = false) {
             if (viewModel.selectedFiles == selected) runOverlayAction(item, selected)
         }
         return true
@@ -1436,7 +1470,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun replaceFile(file: FileItem) =
-        verifyLocalAction(listOf(file)) { pickFiles(fileItemSetOf(file)) }
+        verifyLocalAction(listOf(file), requireDisplayed = false) { pickFiles(fileItemSetOf(file)) }
 
     private fun cutFiles(files: FileItemSet) {
         viewModel.addToPasteState(false, files)
@@ -1453,7 +1487,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun deleteFiles(files: FileItemSet) =
-        verifyLocalAction(files, mutation = true) {
+        verifyLocalAction(files, requireDisplayed = false, mutation = true) {
             FileJobService.delete(makePathListForJob(files), requireContext())
             viewModel.selectFiles(files, false)
         }
@@ -1473,7 +1507,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         format: Int,
         filter: Int,
         password: String?
-    ) = verifyLocalAction(files, mutation = true) {
+    ) = verifyLocalAction(files, requireDisplayed = false, mutation = true) {
         val archiveFile = viewModel.currentPath.resolve(name)
         FileJobService.archive(
             makePathListForJob(files), archiveFile, format, filter, password, requireContext()
@@ -1487,6 +1521,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun selectAllFiles() {
+        if (isLocalDirectory() && !localCompletion.allowsSelectAll) {
+            showToast(if (localCompletion == LocalDirectoryCompletion.PARTIAL)
+                R.string.file_list_partial_read else R.string.loading)
+            return
+        }
         adapter.selectAllFiles()
     }
 
@@ -1610,6 +1649,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     val file = getFileWithName(fileName)
                     if (file != null) {
                         confirmReplaceFile(file, false)
+                    } else if (isLocalDirectory() && localCompletion == LocalDirectoryCompletion.PARTIAL) {
+                        // An omitted child may already own the requested name.
+                        showToast(R.string.file_list_partial_read)
                     } else {
                         val path = viewModel.currentPath.resolve(fileName)
                         pickPaths(linkedSetOf(path))
@@ -1790,10 +1832,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun getFileWithName(name: String): FileItem? {
         val fileListData = viewModel.fileListStateful
-        if (fileListData !is Success) {
-            return null
-        }
-        return fileListData.value.find { it.name == name }
+        if (fileListData !is Success && (!isLocalDirectory() ||
+            LocalDirectoryCompletion.from(fileListData) != LocalDirectoryCompletion.PARTIAL)) return null
+        return fileListData.value?.find { it.name == name }
     }
 
     override fun renameFile(file: FileItem, newName: String) =

@@ -192,7 +192,7 @@ class FileListLiveData(
                         lastPublishedSecurityEpoch = LocalDirectoryRepository.securityEpoch
                         value = when {
                             refresh -> Loading(scan.rows)
-                            scan.incomplete -> Failure(scan.rows, IOException("Some files could not be read"))
+                            scan.incomplete -> Failure(scan.rows, LocalDirectoryPartialReadException())
                             else -> Success(scan.rows)
                         }
                         if (refresh && localCurrent(request)) {
