@@ -13,6 +13,22 @@ class ListDiffer<T>(
     private val diffCallback: DiffUtil.ItemCallback<T>
 ) {
     private var _list: List<T> = emptyList()
+    /**
+     * A caller with immutable, cumulative snapshots can append without the
+     * expensive general move/insert diff. Reference identity (not value
+     * equality) proves that the existing prefix hasn't been replaced.
+     */
+    fun appendIfSamePrefix(newList: List<T>): Boolean {
+        val oldSize = _list.size
+        if (newList.size < oldSize || _list.indices.any { _list[it] !== newList[it] }) {
+            return false
+        }
+        _list = newList
+        val added = newList.size - oldSize
+        if (added > 0) updateCallback.onInserted(oldSize, added)
+        return true
+    }
+
     var list: List<T>
         get() = _list
         set(newList) {

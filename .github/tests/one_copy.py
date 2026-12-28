@@ -3,6 +3,7 @@
 
 Usage: one_copy.py <asker apk> <pictures directory> [only these, by name, with commas]. Runs on the disposable CI emulator after smoke.py.
 """
+import hashlib
 import io
 import re
 import subprocess
@@ -12,7 +13,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from smoke import DIRECTORY, MAIN, PACKAGE, SERIAL, adb, eventually, key, nodes, tap, visible
+from smoke import DIRECTORY, MAIN, PACKAGE, SERIAL, adb, eventually, key, nodes, resource, tap, visible
 
 ASKER, SHOTS = sys.argv[1], Path(sys.argv[2])
 ONLY = [name.strip() for name in "".join(sys.argv[3:]).split(",") if name.strip()]
@@ -287,8 +288,136 @@ def second_window():
         raise RuntimeError(f"windows: {screens()}")
 
 
+def open_performance_fixture(path):
+    """Open only a uniquely named synthetic directory on the disposable emulator."""
+    assert path.startswith(DIRECTORY + "/shomer-perf-") and re.fullmatch(r"[a-zA-Z0-9/_-]+", path)
+    fresh()
+    out = adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
+              "-d", "file://" + path, "-t", "vnd.android.document/directory", "-p", PACKAGE)
+    if "Status: ok" not in out:
+        raise RuntimeError(f"fixture open: {out.strip()}")
+    eventually("synthetic file list", lambda: on_top() == FILE_LIST)
+
+
+def control(name, description=None):
+    # Toolbar action items typically have a resource ID; the content description
+    # is a legitimate touch affordance on themes using a different wrapper.
+    return next((n for n in nodes() if n.get("resource-id", "").endswith(":id/" + name)
+                 or description is not None and n.get("content-desc") == description), None)
+
+
+def local_search_latest_query():
+    """Only the latest local search may remain visible after rapid keypad edits."""
+    root = DIRECTORY + "/shomer-perf-search-" + str(time.time_ns())
+    adb("shell", "mkdir", "-p", root + "/nested")
+    adb("shell", f"printf old > {root}/oldhit.txt; printf new > {root}/nested/newhit.txt; "
+                 f"printf other > {root}/other.txt")
+    open_performance_fixture(root)
+    eventually("old local source row", lambda: visible("oldhit.txt"))
+    eventually("unfiltered local source row", lambda: visible("other.txt"))
+
+    # A flip phone has hardware input, so keep the 240x320 viewport unobscured
+    # only during this test. Restore the emulator's original IME configuration.
+    enabled_imes = adb("shell", "ime", "list", "-s").split()
+    old_ime_setting = adb("shell", "settings", "get", "secure", "show_ime_with_hard_keyboard").strip()
+    old_default_ime = adb("shell", "settings", "get", "secure", "default_input_method").strip()
+    try:
+        adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
+        for ime in enabled_imes:
+            adb("shell", "ime", "disable", ime)
+        tap(eventually("native Search action", lambda: control("action_search", "Search")))
+        field = eventually("native editable query", lambda: resource("search_src_text"))
+        tap(field)
+        adb("shell", "input", "text", "oldhit")
+        eventually("first query actually returned its old match", lambda: visible("oldhit.txt"))
+        eventually("first query excluded unrelated rows", lambda: not visible("other.txt"))
+        shot("perf-search-first")
+
+        # Consecutive edits are issued from one ADB shell; no UI dump or sleeps
+        # between them. Don't assert latency, only that the final text owns the
+        # actual result, including a match in a nested directory.
+        erase_old = "input keyevent KEYCODE_MOVE_END " + " ".join(["KEYCODE_DEL"] * len("oldhit"))
+        erase_middle = "input keyevent KEYCODE_MOVE_END " + " ".join(["KEYCODE_DEL"] * len("other"))
+        adb("shell", f"{erase_old}; input text other; {erase_middle}; input text newhit")
+        eventually("latest query text", lambda: (resource("search_src_text") or {}).get("text") == "newhit")
+
+        def latest_rows():
+            rows = {n.get("text") for n in nodes() if n.get("resource-id", "").endswith(":id/nameText")}
+            return "newhit.txt" in rows and "oldhit.txt" not in rows and "other.txt" not in rows
+
+        eventually("only the latest nested match", latest_rows)
+        shot("perf-search-latest")
+        # Multiple independent UI snapshots also reject any late old-query
+        # publication after the latest result was already observed.
+        for _ in range(3):
+            if not latest_rows():
+                raise RuntimeError("superseded or intermediate query replaced the latest result")
+        clear = "input keyevent KEYCODE_MOVE_END " + " ".join(["KEYCODE_DEL"] * len("newhit"))
+        adb("shell", clear)
+        eventually("clear restores the unfiltered local folder", lambda: visible("oldhit.txt") and visible("other.txt"))
+        if visible("newhit.txt"):
+            raise RuntimeError("cleared search still shows the nested-only match")
+        shot("perf-search-cleared")
+    finally:
+        for ime in enabled_imes:
+            adb("shell", "ime", "enable", ime)
+        if old_default_ime not in ("", "null") and old_default_ime in enabled_imes:
+            adb("shell", "ime", "set", old_default_ime)
+        if old_ime_setting in ("", "null"):
+            adb("shell", "settings", "delete", "secure", "show_ime_with_hard_keyboard")
+        else:
+            adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", old_ime_setting)
+
+
+def local_selection_copy_checksum():
+    """A selected file remains exact across refresh, and local Copy preserves bytes."""
+    root = DIRECTORY + "/shomer-perf-copy-" + str(time.time_ns())
+    source, destination = root + "/from", root + "/to"
+    filename, unselected = "selected.bin", "unselected.txt"
+    adb("shell", "mkdir", "-p", source, destination)
+    # More than 1 MiB plus a non-aligned tail covers many sendfile chunks.
+    payload = bytes(range(256)) * 4096 + b"synthetic tail not aligned"
+    expected = hashlib.sha256(payload).hexdigest()
+    with tempfile.TemporaryDirectory() as temp:
+        fixture = Path(temp) / "payload"
+        fixture.write_bytes(payload)
+        adb("push", str(fixture), source + "/" + filename)
+    open_performance_fixture(root)
+    tap(eventually("source directory row", lambda: visible("from")))
+    eventually("sole selected-file candidate", lambda: visible(filename))
+    tap(eventually("sole file's real select icon", lambda: resource("iconLayout")))
+    eventually("selection toolbar Copy action", lambda: control("action_copy", "Copy"))
+    shot("perf-copy-selected")
+
+    # A real local directory observer event arrives while the original row
+    # is selected. The new, different file must not join that selection.
+    adb("shell", f"printf other > {source}/{unselected}")
+    eventually("observed directory update", lambda: visible(unselected))
+    eventually("original file still listed", lambda: visible(filename))
+    tap(eventually("Copy action retained across refreshed list", lambda: control("action_copy", "Copy")))
+    eventually("one selected file prepared for copying", lambda: visible("Copying 1"))
+    key("KEYCODE_BACK")
+    tap(eventually("destination directory row", lambda: visible("to")))
+    tap(eventually("real Paste action", lambda: control("action_paste", "Paste")))
+
+    def checksum(path):
+        output = adb("shell", "sha256sum", path, check=False).split()
+        return output[0] if output else None
+
+    eventually("copied file with exact SHA-256", lambda: checksum(destination + "/" + filename) == expected,
+               seconds=60)
+    eventually("copied filename in destination list", lambda: visible(filename))
+    if checksum(source + "/" + filename) != expected:
+        raise RuntimeError("Copy altered the source bytes")
+    if adb("shell", "ls", destination + "/" + unselected, check=False):
+        raise RuntimeError("Copy included an unselected file after refresh")
+    if adb("shell", "cat", source + "/" + unselected) != "other":
+        raise RuntimeError("Copy altered the unselected source file")
+    shot("perf-copy-verified")
+
+
 CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
-          unsaved_text_is_kept, second_window)
+          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum)
 
 
 def attempt(name, action):

@@ -19,6 +19,7 @@ import me.zhanghai.android.files.util.Stateful
 import me.zhanghai.android.files.util.Success
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.text.Collator
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 
@@ -28,6 +29,7 @@ class SearchFileListLiveData(
 ) : CloseableLiveData<Stateful<List<FileItem>>>() {
     private var future: Future<Unit>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
     private var generation = 0L
     private var closed = false
 
@@ -41,13 +43,20 @@ class SearchFileListLiveData(
         future?.cancel(true)
         value = Loading(emptyList())
         future = (AsyncTask.THREAD_POOL_EXECUTOR as ExecutorService).submit<Unit> {
+            if (request != generation) return@submit
             val fileList = mutableListOf<FileItem>()
+            val collator = Collator.getInstance()
+            fun checkCurrent() {
+                if (request != generation || Thread.currentThread().isInterrupted) {
+                    throw InterruptedIOException()
+                }
+            }
             try {
                 path.search(query, INTERVAL_MILLIS) { paths: List<Path> ->
                     for (path in paths) {
-                        if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+                        checkCurrent()
                         val fileItem = try {
-                            path.loadFileItem()
+                            path.loadFileItem(collator)
                         } catch (e: InterruptedIOException) {
                             throw e
                         } catch (e: IOException) {
@@ -55,13 +64,16 @@ class SearchFileListLiveData(
                             // TODO: Support file without information.
                             continue
                         }
+                        checkCurrent()
                         fileList.add(fileItem)
                     }
+                    checkCurrent()
                     publish(request, Loading(fileList.toList()))
                 }
+                checkCurrent()
                 publish(request, Success(fileList.toList()))
             } catch (e: Exception) {
-                publish(request, Failure(fileList.toList(), e))
+                if (request == generation) publish(request, Failure(fileList.toList(), e))
             }
         }
     }

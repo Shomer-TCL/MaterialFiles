@@ -9,6 +9,7 @@ import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
 import me.zhanghai.android.files.compat.reversedCompat
 import me.zhanghai.android.files.file.FileItem
+import java.util.IdentityHashMap
 
 @Parcelize
 data class FileSortOptions(
@@ -18,15 +19,19 @@ data class FileSortOptions(
 ) : Parcelable {
     fun createComparator(): Comparator<FileItem> {
         var comparator = compareBy<FileItem> {
-            NAME_UNIMPORTANT_PREFIXES.any { prefix -> it.name.startsWith(prefix) }
+            NAME_UNIMPORTANT_PREFIXES.any { prefix -> it.nameCollationKey.sourceString.startsWith(prefix) }
         }.thenBy { it.nameCollationKey }
         when (by) {
             // Nothing to do.
             By.NAME -> {}
-            By.TYPE ->
+            By.TYPE -> {
+                // Extension parsing allocates; compute each immutable row's
+                // key once rather than on each O(n log n) comparison.
+                val extensions = IdentityHashMap<FileItem, String>()
                 comparator = compareBy<FileItem, String>(String.CASE_INSENSITIVE_ORDER) {
-                    it.extension
+                    extensions.getOrPut(it) { it.extension }
                 }.then(comparator)
+            }
             By.SIZE -> comparator = compareBy<FileItem> { it.attributes.size() }.then(comparator)
             By.LAST_MODIFIED ->
                 comparator = compareBy<FileItem> { it.attributes.lastModifiedTime() }

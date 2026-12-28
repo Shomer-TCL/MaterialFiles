@@ -246,6 +246,8 @@ class FileListViewModel : ViewModel() {
         private val searchStateLiveData: LiveData<SearchState>
     ) : MediatorLiveData<Stateful<List<FileItem>>>(), Closeable {
         private var liveData: CloseableLiveData<Stateful<List<FileItem>>>? = null
+        private var sourcePath: Path? = null
+        private var sourceSearch: SearchState? = null
 
         init {
             addSource(pathLiveData) { updateSource() }
@@ -253,12 +255,19 @@ class FileListViewModel : ViewModel() {
         }
 
         private fun updateSource() {
+            val path = pathLiveData.value ?: return
+            val searchState = searchStateLiveData.value ?: return
+            // Both Mediator sources can emit the same pair on initial activation.
+            // Do not cancel and restart an identical directory scan/search.
+            if (liveData != null && path == sourcePath
+                && searchState.isSearching == sourceSearch?.isSearching
+                && searchState.query == sourceSearch?.query) return
             liveData?.let {
                 removeSource(it)
                 it.close()
             }
-            val path = pathLiveData.valueCompat
-            val searchState = searchStateLiveData.valueCompat
+            sourcePath = path
+            sourceSearch = searchState
             val liveData = if (searchState.isSearching) {
                 SearchFileListLiveData(path, searchState.query)
             } else {

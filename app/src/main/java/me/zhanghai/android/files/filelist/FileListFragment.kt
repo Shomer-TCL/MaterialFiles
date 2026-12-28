@@ -181,6 +181,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var adapter: FileListAdapter
 
+    private var displayedFiles: List<FileItem>? = null
+    private var displayedSearch = false
+    private var displayedHidden = false
+
     private val debouncedSearchRunnable = DebouncedRunnable(Handler(Looper.getMainLooper()), 1000) {
         if (!isResumed || !viewModel.isSearchViewExpanded) {
             return@DebouncedRunnable
@@ -245,6 +249,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         layoutManager = GridLayoutManager(activity, 1)
         binding.recyclerView.layoutManager = layoutManager
         adapter = FileListAdapter(this)
+        displayedFiles = null
         binding.recyclerView.adapter = adapter
         val fastScroller = ThemedFastScroller.create(binding.recyclerView)
         binding.recyclerView.setOnApplyWindowInsetsListener(
@@ -386,6 +391,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (!viewModel.isStorageAccessRequested) {
             ensureNotificationPermission()
         }
+        // A pending text query may have been typed just before a permission
+        // dialog or background transition. Resume only the latest user query.
+        if (viewModel.isSearchViewExpanded && viewModel.searchViewQuery.isNotEmpty()
+            && (!viewModel.searchState.isSearching
+                || viewModel.searchState.query != viewModel.searchViewQuery)) {
+            scheduleSearch()
+        }
+    }
+
+    override fun onPause() {
+        debouncedSearchRunnable.cancel()
+        super.onPause()
     }
 
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
@@ -396,6 +413,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         setUpSearchView()
     }
 
+    private fun scheduleSearch() {
+        // Local flash search can start sooner. Retain the existing conservative
+        // debounce for document/remote providers (including FTP).
+        debouncedSearchRunnable.schedule(
+            if (viewModel.currentPathLiveData.value?.isLinuxPath == true) 350L else 1000L
+        )
+    }
+
+    override fun onDestroyView() {
+        debouncedSearchRunnable.cancel()
+        displayedFiles = null
+        super.onDestroyView()
+    }
+
     private fun setUpSearchView() {
         val searchView = menuBinding.searchItem.actionView as FixQueryChangeSearchView
         // MenuItem.OnActionExpandListener.onMenuItemActionExpand() is called before SearchView
@@ -403,7 +434,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         searchView.setOnSearchClickListener {
             viewModel.isSearchViewExpanded = true
             searchView.setQuery(viewModel.searchViewQuery, false)
-            debouncedSearchRunnable()
+            scheduleSearch()
         }
         // SearchView.OnCloseListener.onClose() is not always called.
         menuBinding.searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
@@ -436,7 +467,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     debouncedSearchRunnable.cancel()
                     viewModel.stopSearching()
                 } else {
-                    debouncedSearchRunnable()
+                    scheduleSearch()
                 }
                 return false
             }
@@ -754,6 +785,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         } else {
             // This resets animation as well.
             adapter.clear()
+            displayedFiles = null
         }
         if (stateful is Success) {
             viewModel.pendingState?.let { layoutManager.onRestoreInstanceState(it) }
@@ -872,11 +904,17 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun updateAdapterFileList() {
-        var files = viewModel.fileListStateful.value ?: return
-        if (!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
-            files = files.filterNot { it.isHidden }
-        }
-        adapter.replaceListAndIsSearching(files, viewModel.searchState.isSearching)
+        val files = viewModel.fileListStateful.value ?: return
+        val hidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
+        val searching = viewModel.searchState.isSearching
+        // Loading(previous), and the initial hidden-settings callback, can
+        // repeat the same immutable snapshot. Don't re-sort or diff it.
+        if (files === displayedFiles && searching == displayedSearch && hidden == displayedHidden) return
+        val visible = if (hidden) files else files.filterNot { it.isHidden }
+        adapter.replaceListAndIsSearching(visible, searching)
+        displayedFiles = files
+        displayedSearch = searching
+        displayedHidden = hidden
     }
 
     private fun updateShowHiddenFilesMenuItem() {

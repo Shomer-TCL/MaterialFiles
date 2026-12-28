@@ -16,10 +16,12 @@ class DebouncedRunnable(
 
     private val runnable = Runnable(block)
 
-    override operator fun invoke() {
+    override operator fun invoke() = schedule(intervalMillis)
+
+    fun schedule(delayMillis: Long) {
         synchronized(lock) {
             handler.removeCallbacks(runnable)
-            handler.postDelayed(runnable, intervalMillis)
+            handler.postDelayed(runnable, delayMillis)
         }
     }
 

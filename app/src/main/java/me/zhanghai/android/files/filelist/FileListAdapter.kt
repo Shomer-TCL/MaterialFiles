@@ -162,6 +162,17 @@ class FileListAdapter(
     fun replaceListAndIsSearching(list: List<FileItem>, isSearching: Boolean) {
         val clear = this.isSearching != isSearching
         this.isSearching = isSearching
+        if (!clear && isSearching) {
+            val oldSize = itemCount
+            if (appendIfSamePrefix(list)) {
+                // Only this search's immutable existing rows can take this
+                // path. New query/filter/reload still uses the normal diff.
+                for (index in oldSize..<itemCount) {
+                    filePositionMap[getItem(index).path] = index
+                }
+                return
+            }
+        }
         val sortedList = if (!isSearching) list.sortedWith(sortOptions.createComparator()) else list
         super.replace(sortedList, clear)
         rebuildFilePositionMap()
@@ -408,6 +419,15 @@ class FileListAdapter(
                 else -> false
             }
         }
+    }
+
+    override fun onViewRecycled(holder: ViewHolder) {
+        // A recycled offscreen row no longer needs a thumbnail decode or
+        // app icon request. A rebind always starts its own current request.
+        holder.thumbnailIconImage?.dispose()
+        holder.thumbnailImage.dispose()
+        holder.appIconBadgeImage.dispose()
+        super.onViewRecycled(holder)
     }
 
     override fun getPopupText(view: View, position: Int): CharSequence {

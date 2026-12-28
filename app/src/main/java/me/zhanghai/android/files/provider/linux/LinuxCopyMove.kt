@@ -21,7 +21,9 @@ import java.io.IOException
 import java.io.InterruptedIOException
 
 internal object LinuxCopyMove {
-    private const val SEND_FILE_COUNT = 8 * 1024
+    // Local sendfile only (not FTP/SMB/SAF). Eight times fewer JNI/syscalls
+    // than 8 KiB chunks while retaining a bounded cancellation interval.
+    private const val SEND_FILE_COUNT = 64 * 1024
 
     private val XATTR_NAME_PREFIX_USER = "user.".toByteString()
 
@@ -30,6 +32,7 @@ internal object LinuxCopyMove {
         if (copyOptions.atomicMove) {
             throw UnsupportedOperationException(StandardCopyOption.ATOMIC_MOVE.toString())
         }
+        throwIfInterrupted()
         val sourceStat = try {
             if (copyOptions.noFollowLinks) Syscall.lstat(source) else Syscall.stat(source)
         } catch (e: SyscallException) {
@@ -101,12 +104,14 @@ internal object LinuxCopyMove {
                         var lastProgressMillis = System.currentTimeMillis()
                         var copiedSize = 0L
                         while (true) {
+                            throwIfInterrupted()
                             val sentSize = try {
                                 Syscall.sendfile(targetFd, sourceFd, null, SEND_FILE_COUNT.toLong())
                             } catch (e: SyscallException) {
                                 throw e.toFileSystemException(source.toString(), target.toString())
                             }
                             if (sentSize == 0L) {
+                                throwIfInterrupted()
                                 break
                             }
                             copiedSize += sentSize
