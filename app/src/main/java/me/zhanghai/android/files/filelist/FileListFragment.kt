@@ -798,7 +798,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     override fun softLeftLabel(): CharSequence? {
         val drawerLayout = binding.drawerLayout
         if (drawerLayout != null && drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            return getString(R.string.softkey_edit)
+            val focused = requireView().findViewById<View>(R.id.navigationFragment).findFocus()
+            return if (focused?.isLongClickable == true) getString(R.string.softkey_edit) else ""
         }
         if (overlayActionMode.isActive) {
             return getString(R.string.softkey_actions)

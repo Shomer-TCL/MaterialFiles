@@ -38,7 +38,8 @@ object DialogSoftKeys : FragmentManager.FragmentLifecycleCallbacks() {
      * key presses; empty when the dialog has none), right = Back when the dialog can be cancelled.
      */
     fun labels(fm: FragmentManager, back: CharSequence): Pair<CharSequence, CharSequence>? {
-        for (f in fm.fragments) {
+        for (f in fm.fragments.asReversed()) {
+            if (f.isAdded) labels(f.childFragmentManager, back)?.let { return it }
             if (f is DialogFragment && f.isAdded && !f.isRemoving) {
                 val dialog = f.dialog
                 if (dialog != null && dialog.isShowing) {
@@ -53,9 +54,6 @@ object DialogSoftKeys : FragmentManager.FragmentLifecycleCallbacks() {
                     return left to (if (f.isCancelable) back else "")
                 }
             }
-            if (f.isAdded) {
-                labels(f.childFragmentManager, back)?.let { return it }
-            }
         }
         return null
     }
@@ -63,21 +61,27 @@ object DialogSoftKeys : FragmentManager.FragmentLifecycleCallbacks() {
     private fun install(fragment: DialogFragment, dialog: Dialog) {
         // Only a release whose press began in this dialog, not the end of the press that
         // opened it.
-        var downTime = -1L
+        data class Press(val code: Int, val device: Int, val time: Long, val focus: android.view.View?)
+        var armed: Press? = null
         dialog.setOnKeyListener { _, keyCode, event ->
-            if (keyCode != KeyEvent.KEYCODE_SOFT_LEFT && keyCode != KeyEvent.KEYCODE_SOFT_RIGHT) {
-                return@setOnKeyListener false
+            if (keyCode != KeyEvent.KEYCODE_SOFT_LEFT && keyCode != KeyEvent.KEYCODE_SOFT_RIGHT &&
+                keyCode != KeyEvent.KEYCODE_MENU) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) armed = null
+                return@setOnKeyListener Dpad.stepList(dialog.currentFocus, event)
             }
             when (event.action) {
-                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
-                    downTime = if (event.isCanceled) -1L else event.downTime
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0 || event.isCanceled) {
+                    armed = if (event.isCanceled) null else
+                        Press(keyCode, event.deviceId, event.downTime, dialog.currentFocus)
                 }
                 KeyEvent.ACTION_UP -> {
-                    val pressed = downTime == event.downTime && !event.isCanceled
-                    downTime = -1L
-                    if (pressed) {
+                    val press = armed
+                    armed = null
+                    if (press != null && !event.isCanceled && press.code == keyCode &&
+                        press.device == event.deviceId && press.time == event.downTime &&
+                        press.focus === dialog.currentFocus && dialog.isShowing &&
+                        dialog.window?.decorView?.hasWindowFocus() == true) {
                         if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
-                            // Dialog.cancel() ignores setCancelable(false), so check it here.
                             if (fragment.isCancelable) dialog.cancel()
                         } else {
                             positiveButton(dialog)?.performClick()

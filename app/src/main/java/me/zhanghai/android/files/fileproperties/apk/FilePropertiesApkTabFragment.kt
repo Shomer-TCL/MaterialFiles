@@ -31,7 +31,9 @@ class FilePropertiesApkTabFragment : FilePropertiesTabFragment() {
     override fun onResume() {
         super.onResume()
 
-        viewModel.apkInfoLiveData.observe(viewLifecycleOwner) { onApkInfoChanged(it) }
+        observeOnceForView {
+            viewModel.apkInfoLiveData.observe(viewLifecycleOwner) { onApkInfoChanged(it) }
+        }
     }
 
     override fun refresh() {

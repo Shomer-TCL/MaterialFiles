@@ -46,7 +46,9 @@ class FilePropertiesImageTabFragment : FilePropertiesTabFragment() {
     override fun onResume() {
         super.onResume()
 
-        viewModel.imageInfoLiveData.observe(viewLifecycleOwner) { onImageInfoChanged(it) }
+        observeOnceForView {
+            viewModel.imageInfoLiveData.observe(viewLifecycleOwner) { onImageInfoChanged(it) }
+        }
     }
 
     override fun refresh() {

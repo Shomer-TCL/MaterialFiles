@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.fileproperties
 
 import android.app.Dialog
+import android.content.DialogInterface
+import androidx.appcompat.app.AlertDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -48,6 +50,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                 binding = FilePropertiesDialogBinding.inflate(context.layoutInflater)
                 setView(binding.root)
             }
+            .setNeutralButton(R.string.refresh, null)
             .setPositiveButton(android.R.string.ok, null)
             .create()
 
@@ -123,7 +126,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
             .map { getString(it.first) to it.second }
             .toTypedArray()
         val tabAdapter = TabFragmentPagerAdapter(childFragmentManager, *tabs)
-        binding.viewPager.offscreenPageLimit = tabAdapter.count - 1
+        binding.viewPager.offscreenPageLimit = (tabAdapter.count - 1).coerceAtLeast(1)
         binding.viewPager.adapter = tabAdapter
         binding.tabLayout.setupWithViewPager(binding.viewPager)
     }
@@ -134,6 +137,10 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
         // AlertDialog (its AlertController) adds FLAG_ALT_FOCUSABLE_IM when the initial custom
         // view doesn't have any view that returns true for onCheckIsTextEditor().
         requireDialog().window!!.clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+        (requireDialog() as? AlertDialog)?.getButton(DialogInterface.BUTTON_NEUTRAL)?.setOnClickListener {
+            childFragmentManager.fragments.filterIsInstance<FilePropertiesTabFragment>()
+                .firstOrNull { it.isResumed }?.refresh()
+        }
     }
 
     companion object {

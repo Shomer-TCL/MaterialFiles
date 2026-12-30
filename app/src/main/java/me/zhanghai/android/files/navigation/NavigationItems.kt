@@ -102,6 +102,8 @@ private class PathStorageItem(
     override fun getSubtitle(context: Context): String? =
         storage.linuxPath?.let { getStorageSubtitle(it, context) }
 
+    override val canEdit: Boolean get() = true
+
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(storage.createEditIntent())
         return true
@@ -130,6 +132,8 @@ private class IntentStorageItem(
         listener.launchIntent(storage.createIntent()!!)
         listener.closeNavigationDrawer()
     }
+
+    override val canEdit: Boolean get() = true
 
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(storage.createEditIntent())
@@ -223,6 +227,8 @@ private class StandardDirectoryItem(
         get() = standardDirectory.iconRes
 
     override fun getTitle(context: Context): String = standardDirectory.getTitle(context)
+
+    override val canEdit: Boolean get() = true
 
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(StandardDirectoryListActivity::class.createIntent())
@@ -344,6 +350,8 @@ private class BookmarkDirectoryItem(
     override val iconRes: Int = R.drawable.directory_icon_white_24dp
 
     override fun getTitle(context: Context): String = bookmarkDirectory.name
+
+    override val canEdit: Boolean get() = true
 
     override fun onLongClick(listener: Listener): Boolean {
         listener.launchIntent(

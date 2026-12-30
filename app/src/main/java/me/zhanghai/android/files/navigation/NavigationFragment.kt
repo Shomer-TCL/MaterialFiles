@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import java8.nio.file.Path
 import me.zhanghai.android.files.databinding.NavigationFragmentBinding
 import me.zhanghai.android.files.util.startActivitySafe
+import me.zhanghai.android.files.util.isKeypadDevice
 
 class NavigationFragment : Fragment(), NavigationItem.Listener {
     private lateinit var binding: NavigationFragmentBinding
@@ -37,8 +38,7 @@ class NavigationFragment : Fragment(), NavigationItem.Listener {
         super.onActivityCreated(savedInstanceState)
 
         binding.recyclerView.setHasFixedSize(true)
-        // TODO: Needed?
-        //binding.recyclerView.setItemAnimator(new NoChangeAnimationItemAnimator())
+        if (requireContext().isKeypadDevice) binding.recyclerView.itemAnimator = null
         val context = requireContext()
         binding.recyclerView.layoutManager = LinearLayoutManager(context)
         adapter = NavigationListAdapter(this, context)

@@ -28,7 +28,9 @@ class FilePropertiesAudioTabFragment : FilePropertiesTabFragment() {
     override fun onResume() {
         super.onResume()
 
-        viewModel.audioInfoLiveData.observe(viewLifecycleOwner) { onAudioInfoChanged(it) }
+        observeOnceForView {
+            viewModel.audioInfoLiveData.observe(viewLifecycleOwner) { onAudioInfoChanged(it) }
+        }
     }
 
     override fun refresh() {

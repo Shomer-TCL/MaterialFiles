@@ -30,7 +30,9 @@ object Dpad {
      * other case (first/last row, a button inside a row, grids, headers that can't be focused) it
      * returns false and the platform moves focus as before.
      */
-    fun stepList(activity: Activity, event: KeyEvent): Boolean {
+    fun stepList(activity: Activity, event: KeyEvent): Boolean = stepList(activity.currentFocus, event)
+
+    fun stepList(currentFocus: View?, event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) {
             return false
         }
@@ -41,7 +43,7 @@ object Dpad {
         }
         val paging = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
             event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
-        val focused = activity.currentFocus ?: return false
+        val focused = currentFocus ?: return false
         val list = focused.parent as? RecyclerView ?: return false
         val layoutManager = list.layoutManager as? LinearLayoutManager ?: return false
         if (layoutManager.orientation != RecyclerView.VERTICAL ||
@@ -74,8 +76,7 @@ object Dpad {
                 return paging
             }
             if (isFullyShown(list, next)) {
-                next.requestFocus()
-                return true
+                return next.requestFocus()
             }
         }
         // Bring the row in flush with the edge it comes from, then focus it once laid out.
@@ -85,6 +86,8 @@ object Dpad {
         layoutManager.scrollToPositionWithOffset(target, offset)
         val direction = if (down) View.FOCUS_DOWN else View.FOCUS_UP
         list.post {
+            if (!list.hasWindowFocus() || !list.hasFocus() ||
+                (focused.isAttachedToWindow && list.findFocus() !== focused)) return@post
             val view = layoutManager.findViewByPosition(target)
             if (view != null && view.isFocusable) {
                 view.requestFocus()

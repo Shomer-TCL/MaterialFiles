@@ -594,8 +594,26 @@ def local_cross_folder_selection():
         adb("shell", "cat", root + "/target/child.txt", check=False) == "second", seconds=60)
 
 
+def local_properties_refresh():
+    """Expose a real keypad-reachable refresh instead of a swipe-only gesture."""
+    root = DIRECTORY + "/shomer-perf-details-" + str(time.time_ns())
+    adb("shell", "mkdir", "-p", root)
+    adb("shell", f"printf fixture > {root}/details.txt")
+    open_performance_fixture(root)
+    eventually("file row", lambda: visible("details.txt"))
+    tap(eventually("exact row overflow", lambda: (
+        item if (item := resource("menuButton")) and item.get("enabled") == "true" else None)))
+    tap(eventually("file properties action", lambda: visible("Properties")))
+    eventually("file properties title", lambda: visible("Basic"))
+    button = eventually("visible Refresh dialog button", lambda: resource("button3"))
+    tap(button)
+    eventually("details remain open after refresh", lambda: visible("Basic"))
+    key("KEYCODE_BACK")
+    eventually("file list restored after closing properties", lambda: visible("details.txt"))
+
+
 CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
-          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection, local_photo_warm_return)
+          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection, local_photo_warm_return, local_properties_refresh)
 
 
 def attempt(name, action):

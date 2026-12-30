@@ -28,7 +28,9 @@ class FilePropertiesChecksumTabFragment : FilePropertiesTabFragment() {
     override fun onResume() {
         super.onResume()
 
-        viewModel.checksumInfoLiveData.observe(viewLifecycleOwner) { onChecksumInfoChanged(it) }
+        observeOnceForView {
+            viewModel.checksumInfoLiveData.observe(viewLifecycleOwner) { onChecksumInfoChanged(it) }
+        }
     }
 
     override fun refresh() {

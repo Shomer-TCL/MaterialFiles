@@ -43,7 +43,9 @@ class FilePropertiesVideoTabFragment : FilePropertiesTabFragment() {
     override fun onResume() {
         super.onResume()
 
-        viewModel.videoInfoLiveData.observe(viewLifecycleOwner) { onVideoInfoChanged(it) }
+        observeOnceForView {
+            viewModel.videoInfoLiveData.observe(viewLifecycleOwner) { onVideoInfoChanged(it) }
+        }
     }
 
     override fun refresh() {

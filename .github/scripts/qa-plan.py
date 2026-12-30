@@ -85,7 +85,7 @@ def inventory():
         "entry-mixed-b": orders[22:],
         "picker": ["picking_for_another_app", "picker_left_open", "folder_in_another_apps_task", "zip_by_every_name"],
         "editor": ["unsaved_text_is_kept", "second_window"],
-        "performance": ["local_search_latest_query", "local_selection_copy_checksum", "local_photo_warm_return"],
+        "performance": ["local_search_latest_query", "local_selection_copy_checksum", "local_photo_warm_return", "local_properties_refresh"],
         "large-directories": ["local_directory_responsiveness", "local_cross_folder_selection"],
     }
     expected = ways + orders + checks

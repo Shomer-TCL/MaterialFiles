@@ -251,7 +251,10 @@ class NavigationListAdapter(
                     return
                 }
                 binding.itemLayout.setOnClickListener { item.onClick(listener) }
-                binding.itemLayout.setOnLongClickListener { item.onLongClick(listener) }
+                binding.itemLayout.setOnLongClickListener(
+                    if (item.canEdit) android.view.View.OnLongClickListener { item.onLongClick(listener) } else null
+                )
+                binding.itemLayout.isLongClickable = item.canEdit
                 binding.iconImage.setImageDrawable(item.getIcon(binding.iconImage.context))
                 binding.titleText.text = item.getTitle(binding.titleText.context)
                 binding.subtitleText.text = item.getSubtitle(binding.subtitleText.context)

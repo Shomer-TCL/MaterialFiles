@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.view.forEach
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.LifecycleOwner
 import androidx.viewbinding.ViewBinding
 import me.zhanghai.android.files.databinding.FilePropertiesTabFragmentBinding
 import me.zhanghai.android.files.databinding.FilePropertiesTabItemBinding
@@ -40,6 +41,22 @@ abstract class FilePropertiesTabFragment : Fragment() {
         super.onActivityCreated(savedInstanceState)
 
         binding.swipeRefreshLayout.setOnRefreshListener { refresh() }
+    }
+
+    private var observedOwner: LifecycleOwner? = null
+
+    /** Heavy metadata is first requested only when its tab is visited. Re-entering
+     * the tab must not register another observer or reread its unchanged result. */
+    protected fun observeOnceForView(block: () -> Unit) {
+        val owner = viewLifecycleOwner
+        if (observedOwner === owner) return
+        observedOwner = owner
+        block()
+    }
+
+    override fun onDestroyView() {
+        observedOwner = null
+        super.onDestroyView()
     }
 
     abstract fun refresh()
