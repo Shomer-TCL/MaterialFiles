@@ -81,6 +81,12 @@
             app:useSimpleSummaryProvider="true" />
 
         <SwitchPreferenceCompat
+            android:key="@string/pref_key_keypad_list_thumbnails"
+            android:title="@string/settings_keypad_list_thumbnails_title"
+            android:summary="@string/settings_keypad_list_thumbnails_summary"
+            android:defaultValue="@bool/pref_default_value_keypad_list_thumbnails" />
+
+        <SwitchPreferenceCompat
             android:key="@string/pref_key_show_pdf_thumbnail_pre_28"
             android:title="@string/settings_show_pdf_thumbnail_pre_28_title"
             android:defaultValue="@bool/pref_default_value_show_pdf_thumbnail_pre_28"

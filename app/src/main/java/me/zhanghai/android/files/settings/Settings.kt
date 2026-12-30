@@ -156,6 +156,11 @@ object Settings {
             R.string.pref_default_value_archive_file_name_encoding
         )
 
+    val KEYPAD_LIST_THUMBNAILS: SettingLiveData<Boolean> = BooleanSettingLiveData(
+        R.string.pref_key_keypad_list_thumbnails,
+        R.bool.pref_default_value_keypad_list_thumbnails
+    )
+
     val SHOW_PDF_THUMBNAIL_PRE_28: SettingLiveData<Boolean> = BooleanSettingLiveData(
         R.string.pref_key_show_pdf_thumbnail_pre_28,
         R.bool.pref_default_value_show_pdf_thumbnail_pre_28

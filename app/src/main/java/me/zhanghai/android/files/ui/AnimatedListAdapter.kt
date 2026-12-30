@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.util.getAnimation
+import me.zhanghai.android.files.util.isKeypadDevice
 
 abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
     callback: DiffUtil.ItemCallback<T>
@@ -63,7 +64,7 @@ abstract class AnimatedListAdapter<T, VH : RecyclerView.ViewHolder>(
 
     protected fun bindViewHolderAnimation(holder: VH) {
         holder.itemView.clearAnimation()
-        if (isAnimating) {
+        if (isAnimating && !holder.itemView.context.isKeypadDevice) {
             val animation = holder.itemView.context.getAnimation(R.anim.list_item)
                 .apply { startOffset = animationStartOffset.toLong() }
             animationStartOffset += ANIMATION_STAGGER_MILLIS

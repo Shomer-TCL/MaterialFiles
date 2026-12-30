@@ -19,6 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class PathObserver(path: Path, @MainThread onChange: () -> Unit) : Closeable {
     private var pathObservable: PathObservable? = null
+    @Volatile var isWatching = false
+        private set
 
     private val closed = AtomicBoolean()
     private val lock = Any()
@@ -46,12 +48,14 @@ class PathObserver(path: Path, @MainThread onChange: () -> Unit) : Closeable {
                         }
                     }
                 }
+                isWatching = !closed.get()
             }
         }
     }
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
+        isWatching = false
         AsyncTask.THREAD_POOL_EXECUTOR.execute {
             val observable = synchronized(lock) {
                 pathObservable.also { pathObservable = null }

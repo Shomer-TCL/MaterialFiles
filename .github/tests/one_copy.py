@@ -495,6 +495,63 @@ def local_directory_responsiveness():
     shot("perf-list-replacement")
 
 
+def local_photo_warm_return():
+    """An actual viewer return must not rescan an unchanged folder or block the next image."""
+    import struct
+    import zlib
+    root = DIRECTORY + "/shomer-perf-photo-" + str(time.time_ns())
+    adb("shell", "mkdir", "-p", root)
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    with tempfile.TemporaryDirectory() as temp:
+        for name, rgb in (("a-photo.png", b"\x99\x22\x44"), ("b-photo.png", b"\x22\x66\x99")):
+            image = Path(temp) / name
+            image.write_bytes(b"\x89PNG\r\n\x1a\n" +
+                chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 2, 0, 0, 0)) +
+                chunk(b"IDAT", zlib.compress((b"\0" + 16 * rgb) * 16)) + chunk(b"IEND", b""))
+            adb("push", str(image), root + "/" + name)
+    open_performance_fixture(root)
+    def ready_row(name):
+        row = visible(name)
+        if not row:
+            return None
+        y = int(re.findall(r"\d+", row["bounds"])[1])
+        return row if any(n.get("resource-id", "").endswith(":id/iconLayout") and
+            n.get("enabled") == "true" and
+            int(re.findall(r"\d+", n["bounds"])[1]) <= y < int(re.findall(r"\d+", n["bounds"])[3])
+            for n in nodes()) else None
+    first = eventually("authoritative first photo", lambda: ready_row("a-photo.png"), seconds=90)
+    eventually("second photo present", lambda: ready_row("b-photo.png"))
+    pid = adb("shell", "pidof", PACKAGE).strip()
+    def logs():
+        return adb("logcat", "-d", "--pid", pid, "-s", "FilesWarm:D")
+    def scans():
+        return logs().count("directory scan")
+    baseline = scans()
+    if baseline < 1:
+        raise RuntimeError("No initial scan evidence")
+    tap(first)
+    eventually("native photo viewer", lambda: on_top() == "ImageViewerActivity")
+    key("KEYCODE_BACK")
+    eventually("return to same file list", lambda: on_top() == FILE_LIST)
+    # The first visible row must already be actionable, not a disabled Loading preview.
+    next_row = eventually("retained actionable second photo", lambda: ready_row("b-photo.png"))
+    tap(next_row)
+    eventually("second photo opens", lambda: on_top() == "ImageViewerActivity")
+    key("KEYCODE_BACK")
+    eventually("unchanged resume verification", lambda: logs().count("unchanged resume: retained snapshot") >= 1)
+    if adb("shell", "pidof", PACKAGE).strip() != pid or scans() != baseline:
+        raise RuntimeError("Warm image return replaced process or rescanned directory")
+    tap(eventually("first image still actionable", lambda: ready_row("a-photo.png")))
+    eventually("third viewer open", lambda: on_top() == "ImageViewerActivity")
+    adb("shell", f"printf changed > {root}/new.txt")
+    key("KEYCODE_BACK")
+    eventually("actual background mutation appears", lambda: visible("new.txt"), seconds=45)
+    if scans() <= baseline:
+        raise RuntimeError("Mutation did not cause fresh enumeration")
+    print("PASS: unchanged photo returns retained exact actionable rows without enumeration; actual mutation refreshed.")
+
+
 def local_cross_folder_selection():
     """Selection intentionally spans folders, and Copy validates each exact source."""
     root = DIRECTORY + "/shomer-perf-cross-" + str(time.time_ns())
@@ -538,7 +595,7 @@ def local_cross_folder_selection():
 
 
 CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
-          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection)
+          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection, local_photo_warm_return)
 
 
 def attempt(name, action):

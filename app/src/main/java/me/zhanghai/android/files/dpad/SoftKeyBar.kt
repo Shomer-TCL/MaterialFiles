@@ -19,7 +19,7 @@ import me.zhanghai.android.files.R
 
 object SoftKeyBar {
     /** Height of the bar in dp. */
-    const val HEIGHT_DP = 22
+    const val HEIGHT_DP = 27
 
     /**
      * Adds the bar once, at the bottom of the activity's content frame. The frame gets a bottom

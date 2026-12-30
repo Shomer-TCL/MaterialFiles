@@ -188,6 +188,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private var displayedFiles: List<FileItem>? = null
     private var displayedSearch = false
     private var displayedHidden = false
+    private var displayedSort: FileSortOptions? = null
 
     private val localHandler = Handler(Looper.getMainLooper())
     private var presentationFuture: Future<*>? = null
@@ -198,6 +199,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private var seenStorageEpoch = LocalDirectoryRepository.securityEpoch
     private var resumedOnce = false
     private var localCompletion = LocalDirectoryCompletion.ADVISORY_OR_FAILED
+    // Only the exact previously authoritative adapter list (not an advisory prefix)
+    // can admit ordinary opens during a refresh, with fresh per-row IO evidence.
+    private var verifiedOpenSnapshot: List<FileItem>? = null
+    private var verifiedOpenEpoch = -1L
 
     private fun isLocalDirectory(): Boolean =
         viewModel.currentPathLiveData.value?.isLinuxPath == true && !viewModel.searchState.isSearching
@@ -208,6 +213,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         presentationFuture = null
         if (clear && this::adapter.isInitialized) {
             adapter.clear()
+            verifiedOpenSnapshot = null
             displayedFiles = null
         }
     }
@@ -226,13 +232,17 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         previewDirectory: Boolean = false,
         requireDisplayed: Boolean = true,
         mutation: Boolean = false,
+        retainedOpen: Boolean = false,
         action: () -> Unit
     ) {
         if (!isLocalDirectory()) { action(); return }
         val route = viewModel.currentPath
         val snapshot = files.toList()
         fun eligible(): Boolean =
-            (adapter.localActionsReady || previewDirectory && snapshot.size == 1 &&
+            (adapter.localActionsReady || retainedOpen && !mutation && snapshot.size == 1 &&
+                viewModel.pickOptions == null && verifiedOpenSnapshot === adapter.list &&
+                verifiedOpenEpoch == LocalDirectoryRepository.securityEpoch ||
+                previewDirectory && snapshot.size == 1 &&
                 snapshot.single().attributes.isDirectory) &&
                 LocalDirectoryRepository.permissionGranted() &&
                 (!requireDisplayed || snapshot.all {
@@ -331,7 +341,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.errorText.shrinkTopDrawableForSmallScreen()
         layoutManager = GridLayoutManager(activity, 1)
         binding.recyclerView.layoutManager = layoutManager
+        if (activity.isKeypadDevice) {
+            binding.recyclerView.itemAnimator = null
+            binding.recyclerView.setHasFixedSize(true)
+        }
         adapter = FileListAdapter(this)
+        verifiedOpenSnapshot = null
         displayedFiles = null
         displayedLocalRoute = null
         resumedOnce = false
@@ -437,6 +452,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         viewModel.selectedFilesLiveData.observe(viewLifecycleOwner) { onSelectedFilesChanged(it) }
         viewModel.pasteStateLiveData.observe(viewLifecycleOwner) { onPasteStateChanged(it) }
         Settings.FILE_NAME_ELLIPSIZE.observe(viewLifecycleOwner) { onFileNameEllipsizeChanged(it) }
+        Settings.KEYPAD_LIST_THUMBNAILS.observe(viewLifecycleOwner) {
+            if (requireContext().isKeypadDevice && adapter.itemCount > 0)
+                adapter.notifyItemRangeChanged(0, adapter.itemCount)
+        }
         viewModel.fileListLiveData.observe(viewLifecycleOwner) { onFileListChanged(it) }
         StorageVolumeListLiveData.observe(viewLifecycleOwner) {
             if (seenStorageEpoch != LocalDirectoryRepository.securityEpoch) {
@@ -501,8 +520,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     seenStorageEpoch = LocalDirectoryRepository.securityEpoch
                     cancelLocalPresentation(true)
                     adapter.localActionsReady = false
+                    viewModel.reload()
+                } else {
+                    viewModel.refreshAfterResume()
                 }
-                viewModel.reload()
             }
         }
         resumedOnce = true
@@ -782,7 +803,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (overlayActionMode.isActive) {
             return getString(R.string.softkey_actions)
         }
-        return null
+        return getString(R.string.shomer_files_options)
     }
 
     private fun refreshSoftKeyLabels() {
@@ -938,6 +959,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         } else {
             // This resets animation as well.
             adapter.clear()
+            verifiedOpenSnapshot = null
             displayedFiles = null
         }
         if (stateful is Success) {
@@ -971,6 +993,19 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val files = stateful.value
         val granted = LocalDirectoryRepository.permissionGranted()
         setLocalActionsReady(LocalDirectoryCompletion.ADVISORY_OR_FAILED)
+        // A Loading(previous) emission owns no new rows. Preserve the existing
+        // adapter, selection/focus and title; no duplicate sort, DiffUtil or thumbnail binds.
+        if (granted && stateful is Loading && files != null && files === displayedFiles &&
+            verifiedOpenSnapshot === adapter.list &&
+            verifiedOpenEpoch == LocalDirectoryRepository.securityEpoch &&
+            displayedHidden == Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat &&
+            displayedSort == viewModel.sortOptions) {
+            ++presentationGeneration
+            LocalDirectoryRepository.cancel(presentationFuture, LocalDirectoryRepository.presentation)
+            presentationFuture = null
+            binding.swipeRefreshLayout.isRefreshing = false
+            return
+        }
         binding.progress.fadeToVisibilityUnsafe(false)
         binding.emptyView.fadeToVisibilityUnsafe(false)
         binding.toolbar.setSubtitle(if (stateful is Failure || !granted) R.string.error else R.string.loading)
@@ -1025,11 +1060,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                         return@post
                     }
                     displayedFiles = files
+                    displayedHidden = hidden
+                    displayedSort = sort
                     val completion = LocalDirectoryCompletion.from(stateful)
                     setLocalActionsReady(completion)
                     binding.swipeRefreshLayout.isRefreshing = stateful is Loading && owner.itemCount > 0
                     binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && owner.itemCount == 0)
                     if (completion.allowsVerifiedActions) {
+                        verifiedOpenSnapshot = if (completion == LocalDirectoryCompletion.COMPLETE) owner.list else null
+                        verifiedOpenEpoch = securityEpoch
                         if (completion == LocalDirectoryCompletion.PARTIAL) {
                             binding.toolbar.setSubtitle(R.string.file_list_partial_read)
                             if (owner.itemCount == 0) {
@@ -1726,7 +1765,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun openFile(file: FileItem) =
-        verifyLocalAction(listOf(file), previewDirectory = true) { openFileNow(file) }
+        verifyLocalAction(listOf(file), previewDirectory = true, retainedOpen = true) { openFileNow(file) }
 
     private fun openFileNow(file: FileItem) {
         val pickOptions = viewModel.pickOptions
@@ -1791,6 +1830,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private fun maybeAddImageViewerActivityExtras(intent: Intent, path: Path, mimeType: MimeType) {
         if (!mimeType.isImage) {
+            return
+        }
+        adapter.localImageWindow(path, IMAGE_VIEWER_ACTIVITY_PATH_LIST_SIZE_MAX)?.let { (paths, index) ->
+            ImageViewerActivity.putExtras(intent, paths, index)
             return
         }
         var paths = mutableListOf<Path>()

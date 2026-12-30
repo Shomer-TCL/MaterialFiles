@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.filelist
 
 import android.os.AsyncTask
+import android.util.Log
+import me.zhanghai.android.files.BuildConfig
 import android.os.Handler
 import android.os.Looper
 import java8.nio.file.AccessDeniedException
@@ -37,6 +39,9 @@ class FileListLiveData(
     var localPrefixHidden: Boolean? = null
         private set
     private var lastPublishedSecurityEpoch = -1L
+    private var verifiedIdentity: LocalDirectoryRepository.Identity? = null
+    private var verifiedEpoch = -1L
+    private var resumeCheck: Future<*>? = null
     private var future: Future<Unit>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     // Main thread owns generation changes; workers read it to stop superseded scans.
@@ -115,8 +120,41 @@ class FileListLiveData(
 
     private fun localCurrent(request: Long): Boolean = !closed && request == generation
 
+    /** A viewer return does not announce Loading or enumerate an unchanged directory.
+     * The watcher stays registered even while this LiveData is inactive. A cheap identity
+     * check covers missed membership changes, and lack of a watcher falls back to a scan. */
+    fun refreshAfterResume() {
+        if (closed || !path.isLinuxPath || isLoading) return
+        if (value !is Success || verifiedIdentity == null ||
+            lastPublishedSecurityEpoch != LocalDirectoryRepository.securityEpoch ||
+            verifiedEpoch != LocalDirectoryRepository.epoch || !observer.isWatching) {
+            loadLocal()
+            return
+        }
+        val expected = verifiedIdentity
+        val request = generation
+        val epoch = verifiedEpoch
+        val securityEpoch = lastPublishedSecurityEpoch
+        LocalDirectoryRepository.cancel(resumeCheck, LocalDirectoryRepository.io)
+        resumeCheck = try {
+            LocalDirectoryRepository.io.submit {
+                val present = try { LocalDirectoryRepository.identity(path) } catch (_: Exception) { null }
+                mainHandler.post {
+                    if (!localCurrent(request) || isLoading) return@post
+                    if (present != expected || epoch != LocalDirectoryRepository.epoch ||
+                        securityEpoch != LocalDirectoryRepository.securityEpoch ||
+                        !observer.isWatching) loadLocal()
+                    else if (BuildConfig.DEBUG) Log.d("FilesWarm", "unchanged resume: retained snapshot")
+                }
+            }
+        } catch (_: RejectedExecutionException) { loadLocal(); null }
+    }
+
     private fun loadLocal() {
+        LocalDirectoryRepository.cancel(resumeCheck, LocalDirectoryRepository.io)
+        resumeCheck = null
         val request = ++generation
+        if (BuildConfig.DEBUG) Log.d("FilesWarm", "directory scan")
         LocalDirectoryRepository.cancel(future, LocalDirectoryRepository.io)
         val granted = LocalDirectoryRepository.observePermission()
         val previous = if (granted && localPrefixSort == null &&
@@ -190,6 +228,8 @@ class FileListLiveData(
                             requestEpoch != LocalDirectoryRepository.epoch
                         observedChangeDuringScan = false
                         lastPublishedSecurityEpoch = LocalDirectoryRepository.securityEpoch
+                        verifiedIdentity = if (!refresh && !scan.incomplete) after else null
+                        verifiedEpoch = if (verifiedIdentity != null) requestEpoch else -1L
                         value = when {
                             refresh -> Loading(scan.rows)
                             scan.incomplete -> Failure(scan.rows, LocalDirectoryPartialReadException())
@@ -239,6 +279,7 @@ class FileListLiveData(
         closed = true
         ++generation
         observer.close()
+        LocalDirectoryRepository.cancel(resumeCheck, LocalDirectoryRepository.io)
         if (path.isLinuxPath) LocalDirectoryRepository.cancel(future, LocalDirectoryRepository.io)
         else future?.cancel(true)
     }

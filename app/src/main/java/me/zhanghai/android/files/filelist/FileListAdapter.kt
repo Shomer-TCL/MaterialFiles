@@ -31,6 +31,7 @@ import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.isApk
+import me.zhanghai.android.files.file.isImage
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.settings.Settings
@@ -90,6 +91,15 @@ class FileListAdapter(
     private val selectedFiles = fileItemSetOf()
 
     private var filePositionMap = mutableMapOf<Path, Int>()
+    private var localImagePaths: List<Path> = emptyList()
+    private var localImagePositions: Map<Path, Int> = emptyMap()
+    /** Same visible, ordered snapshot as the file row, precomputed on presentation worker. */
+    fun localImageWindow(path: Path, limit: Int): Pair<List<Path>, Int>? {
+        if (!localDirectoryMode || limit <= 0) return null
+        val pos = localImagePositions[path] ?: return null
+        val start = (pos - limit / 2).coerceIn(0, (localImagePaths.size - limit).coerceAtLeast(0))
+        return localImagePaths.subList(start, minOf(start + limit, localImagePaths.size)) to (pos - start)
+    }
 
     private lateinit var _nameEllipsize: TextUtils.TruncateAt
     var nameEllipsize: TextUtils.TruncateAt
@@ -162,7 +172,8 @@ class FileListAdapter(
 
     override fun clear() {
         super.clear()
-
+        localImagePaths = emptyList()
+        localImagePositions = emptyMap()
         rebuildFilePositionMap()
     }
 
@@ -193,7 +204,8 @@ class FileListAdapter(
     data class LocalPresentation(
         val ordered: List<FileItem>, val positions: MutableMap<Path, Int>,
         val rawByPath: Map<Path, FileItem>,
-        val directoryCount: Int, val fileCount: Int, val diff: ListDiffer.Prepared<FileItem>
+        val directoryCount: Int, val fileCount: Int, val diff: ListDiffer.Prepared<FileItem>,
+        val imagePaths: List<Path>, val imagePositions: Map<Path, Int>
     )
 
     /** All filtering, sort, count, position map and DiffUtil work off main. */
@@ -203,10 +215,12 @@ class FileListAdapter(
         val visible = if (showHidden) raw else raw.filterNot { it.isHidden }
         val ordered = visible.sortedWith(sort.createComparator())
         val directories = raw.count { it.attributes.isDirectory }
+        val images = ordered.asSequence().filter { it.mimeType.isImage }.map { it.path }.toList()
         return LocalPresentation(ordered,
             ordered.mapIndexed { index, item -> item.path to index }.toMap(mutableMapOf()),
             raw.associateBy { it.path },
-            directories, raw.size - directories, prepareList(old, ordered))
+            directories, raw.size - directories, prepareList(old, ordered),
+            images, images.mapIndexed { index, path -> path to index }.toMap())
     }
 
     fun applyLocalPresentation(presentation: LocalPresentation): Boolean {
@@ -214,6 +228,8 @@ class FileListAdapter(
         if (list !== presentation.diff.oldList) return false
         isSearching = false
         filePositionMap = presentation.positions
+        localImagePaths = presentation.imagePaths
+        localImagePositions = presentation.imagePositions
         return applyPreparedList(presentation.diff)
     }
 
@@ -331,7 +347,11 @@ class FileListAdapter(
         }
         holder.directoryThumbnailImage?.isVisible = isDirectory
         holder.thumbnailOutlineView?.isVisible = !isDirectory
-        val supportsThumbnail = file.supportsThumbnail
+        // Compact list navigation should not enqueue decodes for every row on
+        // low-memory keypad phones. Grid/show thumbnails remains available.
+        val lightweight = holder.itemView.context.isKeypadDevice &&
+            viewType == FileViewType.LIST && !Settings.KEYPAD_LIST_THUMBNAILS.valueCompat
+        val supportsThumbnail = !lightweight && file.supportsThumbnail
         val shouldLoadThumbnailIcon = supportsThumbnail && holder.thumbnailIconImage != null &&
             file.mimeType.isApk
         val attributes = file.attributes
@@ -361,7 +381,7 @@ class FileListAdapter(
             dispose()
             setImageDrawable(null)
             val appDirectoryPackageName = file.appDirectoryPackageName
-            val hasAppIconBadge = appDirectoryPackageName != null
+            val hasAppIconBadge = !lightweight && appDirectoryPackageName != null
             isVisible = hasAppIconBadge
             if (hasAppIconBadge) {
                 load(AppIconPackageName(appDirectoryPackageName!!))
