@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="shomer_card_surface">#FFF1F7FD</color>
+    <color name="shomer_card_focus">#FFA9CBF1</color>
+    <color name="shomer_card_focus_selected">#FF94BAE7</color>
+    <color name="shomer_card_text">#FF14202E</color>
+    <color name="shomer_card_label">#FF34435A</color>
+    <color name="shomer_card_edge">#FFBFD1E6</color>
+</resources>

@@ -2,5 +2,5 @@
 <!-- Overrides the library's: a plain white or grey sheet. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/color_popup" />
-    <corners android:radius="?popupBackgroundRadius" />
+    <corners android:radius="6dp" />
 </shape>

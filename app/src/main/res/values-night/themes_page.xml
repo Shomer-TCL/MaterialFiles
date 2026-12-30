@@ -8,5 +8,7 @@
     <style name="Page.Theme.MaterialFiles" parent="Platform.Theme.MaterialFiles">
         <item name="android:colorBackground">?colorSurface</item>
         <item name="colorAppBarSurface">?colorSurface</item>
+        <item name="android:textColorPrimary">@color/shomer_card_primary_text</item>
+        <item name="android:textColorSecondary">@color/shomer_card_secondary_text</item>
     </style>
 </resources>

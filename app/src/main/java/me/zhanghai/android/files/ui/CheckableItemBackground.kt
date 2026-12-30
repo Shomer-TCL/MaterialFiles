@@ -12,6 +12,10 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import me.zhanghai.android.files.R
 import androidx.annotation.Dimension
 import androidx.appcompat.graphics.drawable.AnimatedStateListDrawableCompat
 import me.zhanghai.android.files.util.asColor
@@ -22,6 +26,32 @@ import me.zhanghai.android.files.util.shortAnimTime
 import me.zhanghai.android.files.util.withModulatedAlpha
 
 object CheckableItemBackground {
+    // Phone's listCardBackground and ShomerRing: 6dp card, no elevation, 2dp focus edge.
+    // Unlike the upstream animated wash, focus has the exact opaque Shomer fill and
+    // never leaves a grey animation trail when a D-pad traverses several rows.
+    fun shomerCard(context: Context): Drawable {
+        val card = ContextCompat.getColor(context, R.color.shomer_card_surface)
+        val accent = context.getColorByAttr(androidx.appcompat.R.attr.colorPrimary)
+        val defaultAccent = ContextCompat.getColor(context, R.color.color_primary)
+        val focus = if (accent == defaultAccent) ContextCompat.getColor(context, R.color.shomer_card_focus)
+            else ColorUtils.blendARGB(card, accent, .19f)
+        val selected = ColorUtils.blendARGB(card, accent, .12f)
+        val focusedSelected = if (accent == defaultAccent) ContextCompat.getColor(context, R.color.shomer_card_focus_selected)
+            else ColorUtils.blendARGB(card, accent, .34f)
+        fun shape(fill: Int, ring: Boolean = false) = GradientDrawable().apply {
+            cornerRadius = context.dpToDimension(6f)
+            setColor(fill)
+            if (ring) setStroke(context.dpToDimensionPixelOffset(2f).coerceAtLeast(2), accent)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked, android.R.attr.state_focused), shape(focusedSelected, true))
+            addState(intArrayOf(android.R.attr.state_focused), shape(focus, true))
+            addState(intArrayOf(android.R.attr.state_checked), shape(selected))
+            addState(intArrayOf(android.R.attr.state_pressed), shape(focus, true))
+            addState(intArrayOf(), shape(card))
+        }
+    }
+
     // We need an <animated-selector> (AnimatedStateListDrawable) with an item drawable referencing
     // a ColorStateList that adds an alpha to our primary color, which is a theme attribute. We
     // currently don't have any compat handling for ColorStateList inside drawable on pre-23,

@@ -2,5 +2,5 @@
 <!-- Shomer Dark soft-key bar. -->
 <resources>
     <color name="shomer_softkey_background">#FF161B22</color>
-    <color name="shomer_softkey_text">#FFE6EDF3</color>
+    <color name="shomer_softkey_text">#FFF2F4F7</color>
 </resources>

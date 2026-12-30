@@ -12,6 +12,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -40,6 +41,7 @@ import me.zhanghai.android.files.ui.ListDiffer
 import me.zhanghai.android.files.ui.CheckableForegroundLinearLayout
 import me.zhanghai.android.files.ui.CheckableItemBackground
 import me.zhanghai.android.files.util.isKeypadDevice
+import me.zhanghai.android.files.util.isSmallScreen
 import me.zhanghai.android.files.util.isMaterial3Theme
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.valueCompat
@@ -262,7 +264,9 @@ class FileListAdapter(
                     foregroundCompat =
                         context.getDrawableCompat(R.drawable.file_item_grid_foreground_material3)
                 }
-                background = if (viewType == FileViewType.GRID && isMaterial3Theme) {
+                background = if (context.isSmallScreen) {
+                    CheckableItemBackground.shomerCard(context)
+                } else if (viewType == FileViewType.GRID && isMaterial3Theme) {
                     CheckableItemBackground.create(4f, 12f, context)
                 } else {
                     CheckableItemBackground.create(0f, 0f, context)
@@ -280,6 +284,19 @@ class FileListAdapter(
             // (its menu opens from the left soft key, anchored to the row) and the icon, which
             // selects on touch, is not a stop of its own.
             val isKeypad = parent.context.isKeypadDevice
+            if (parent.context.isSmallScreen) {
+                itemLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    val density = parent.resources.displayMetrics.density
+                    val horizontal = (4 * density + .5f).toInt()
+                    val vertical = (2 * density + .5f).toInt()
+                    setMargins(horizontal, vertical, horizontal, vertical)
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 26) itemLayout.setDefaultFocusHighlightEnabled(false)
+                if (viewType == FileViewType.LIST) {
+                    nameText.textSize = 15f
+                    nameText.typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                }
+            }
             if (isKeypad) {
                 menuButton.isVisible = false
                 menuButton.isFocusable = false
