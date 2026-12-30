@@ -37,6 +37,28 @@ FIXTURE_PATHS = {
 }
 
 
+# Audited chooser/menu navigation-only corrections for the redesigned file manager.
+# The exact compiled APK and the nine already-successful native groups are retained.
+PERF_BASE = "007433d7768e44c07105913f1371387a853975d9"
+PERF_RUN = "52683740955"
+PERF_ARTIFACT = 18212783641
+PERF_DIGEST = "sha256:cfdb5b89ca3272514fa1e92eace81d5c34653dc028bf4c4dea6f07ed7631a7b4"
+PERF_PATHS = {".github/tests/one_copy.py", ".github/scripts/qa-plan.py", ".github/scripts/test-qa-plan.py"}
+PERF_JOBS = {
+    PLAN: 163043798940, BUILD: 163043845847, AGG: 163047631744,
+    "Android 11 / entry-icon": 163045722098,
+    "Android 11 / entry-mixed-a": 163045722108,
+    "Android 11 / setup": 163045722126,
+    "Android 11 / entry-mixed-b": 163045722133,
+    "Android 11 / performance": 163045722135,
+    "Android 11 / picker": 163045722150,
+    "Android 11 / entry-zip": 163045722164,
+    "Android 11 / editor": 163045722194,
+    "Android 11 / entry-folder": 163045722196,
+    "Android 11 / large-directories": 163045722213,
+}
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -180,6 +202,20 @@ def fixture_reuse_source(prior, run, commit, parent, changed_paths, retry, jobs)
     return FIXTURE_BASE
 
 
+def perf_fixture_source(prior, run, commit, parent, changed_paths, retry, jobs):
+    require(not GALLERY and prior == PERF_RUN and run.get("head_sha") == PERF_BASE
+            and parent == PERF_BASE and commit != PERF_BASE
+            and set(changed_paths) == PERF_PATHS
+            and [row["group"] for row in retry] == ["performance"],
+            "Unapproved performance fixture change or wrong failed group")
+    named = {j.get("name"): j for j in jobs}
+    require(all(named.get(name, {}).get("id") == job_id for name, job_id in PERF_JOBS.items())
+            and all(j.get("run_id") == int(PERF_RUN)
+                    and j.get("head_sha", PERF_BASE) in (None, PERF_BASE)
+                    for j in jobs), "Original performance run/job/source evidence does not match")
+    return PERF_BASE
+
+
 def plan():
     env = os.environ
     commit, repo, run_id = (env[key] for key in ("GITHUB_SHA", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
@@ -203,6 +239,17 @@ def plan():
         require(str(run.get("id")) == prior, "Prior run ID mismatch")
         if run.get("head_sha") == commit:
             rows = prior_retry(run, jobs, repo, commit, rows)
+        elif prior == PERF_RUN:
+            rows = prior_retry(run, jobs, repo, PERF_BASE, rows)
+            apk_source = perf_fixture_source(prior, run, commit,
+                command("git", "rev-parse", "HEAD^"),
+                command("git", "diff", "--name-only", PERF_BASE, commit).splitlines(), rows, jobs["jobs"])
+            original = json.loads(command("gh", "api", f"repos/{repo}/actions/artifacts/{PERF_ARTIFACT}"))
+            require(original["id"] == PERF_ARTIFACT and original["name"] == ARTIFACT
+                    and not original["expired"] and original["digest"] == PERF_DIGEST
+                    and original["workflow_run"]["id"] == int(PERF_RUN)
+                    and original["workflow_run"]["head_sha"] == PERF_BASE,
+                    "Exact performance APK artifact identity differs")
         else:
             # Exact previous full QA evidence, every changed test rerun. The
             # only allowed cross-SHA reuse is this one direct child commit.

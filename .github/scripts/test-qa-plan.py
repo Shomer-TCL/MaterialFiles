@@ -75,6 +75,20 @@ class QaPlanTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             qa.fixture_reuse_source(qa.FIXTURE_RUN, run, SHA, qa.FIXTURE_BASE, paths, retry, wrong)
 
+    def test_performance_fixture_reuse_exact_scope(self):
+        if qa.GALLERY:
+            self.skipTest("Material Files fixture")
+        jobs = [{"name": name, "id": job_id, "run_id": int(qa.PERF_RUN),
+                 "head_sha": qa.PERF_BASE} for name, job_id in qa.PERF_JOBS.items()]
+        args = [qa.PERF_RUN, {"head_sha": qa.PERF_BASE}, SHA, qa.PERF_BASE,
+                list(qa.PERF_PATHS), [{"group": "performance"}], jobs]
+        self.assertEqual(qa.perf_fixture_source(*args), qa.PERF_BASE)
+        for index, invalid in ((0, "123"), (3, SHA), (4, list(qa.PERF_PATHS) + ["app/build.gradle"]),
+                               (5, [{"group": "editor"}]), (6, jobs[:-1])):
+            modified = args.copy(); modified[index] = invalid
+            with self.assertRaises(ValueError):
+                qa.perf_fixture_source(*modified)
+
     def test_artifact_exact_both_digests_and_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=pathlib.Path(tmp);app=root/"app";helper=root/"helper";artifact=root/"artifact"

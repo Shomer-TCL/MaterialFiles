@@ -495,6 +495,25 @@ def local_directory_responsiveness():
     shot("perf-list-replacement")
 
 
+def focus_text_with_keys(text, directions, count=18):
+    """Find the exact focused row (or focusable parent) before pressing physical OK."""
+    def rect(node):
+        result = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+        return result if len(result) == 4 else None
+    for index in range(count + 1):
+        current = nodes()
+        target = next((node for node in current if node.get("text") == text), None)
+        target_bounds = rect(target) if target else None
+        focus = [rect(node) for node in current if node.get("focused") == "true"]
+        if target_bounds and any(box and box[0] <= target_bounds[0] and box[1] <= target_bounds[1]
+            and box[2] >= target_bounds[2] and box[3] >= target_bounds[3] for box in focus):
+            key("KEYCODE_DPAD_CENTER")
+            return
+        if index < count:
+            key(directions[index % len(directions)])
+    raise RuntimeError("Never reached exact keypad focus for " + text)
+
+
 def local_photo_warm_return():
     """An actual viewer return must not rescan an unchanged folder or block the next image."""
     import struct
@@ -530,20 +549,28 @@ def local_photo_warm_return():
     baseline = scans()
     if baseline < 1:
         raise RuntimeError("No initial scan evidence")
-    tap(first)
-    eventually("native photo viewer", lambda: on_top() == "ImageViewerActivity")
+    def open_native_photo(row):
+        tap(row)
+        eventually("photo viewer or Android resolver", lambda:
+            on_top() == "ImageViewerActivity" or visible("Image viewer"))
+        if on_top() != "ImageViewerActivity":
+            focus_text_with_keys("Image viewer", ["KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_UP"], 8)
+            eventually("selected image viewer or one-time confirmation", lambda:
+                on_top() == "ImageViewerActivity" or visible("Just once"))
+            if on_top() != "ImageViewerActivity":
+                focus_text_with_keys("Just once", ["KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT"], 12)
+        eventually("native photo viewer", lambda: on_top() == "ImageViewerActivity")
+    open_native_photo(first)
     key("KEYCODE_BACK")
     eventually("return to same file list", lambda: on_top() == FILE_LIST)
     # The first visible row must already be actionable, not a disabled Loading preview.
     next_row = eventually("retained actionable second photo", lambda: ready_row("b-photo.png"))
-    tap(next_row)
-    eventually("second photo opens", lambda: on_top() == "ImageViewerActivity")
+    open_native_photo(next_row)
     key("KEYCODE_BACK")
     eventually("unchanged resume verification", lambda: logs().count("unchanged resume: retained snapshot") >= 1)
     if adb("shell", "pidof", PACKAGE).strip() != pid or scans() != baseline:
         raise RuntimeError("Warm image return replaced process or rescanned directory")
-    tap(eventually("first image still actionable", lambda: ready_row("a-photo.png")))
-    eventually("third viewer open", lambda: on_top() == "ImageViewerActivity")
+    open_native_photo(eventually("first image still actionable", lambda: ready_row("a-photo.png")))
     adb("shell", f"printf changed > {root}/new.txt")
     key("KEYCODE_BACK")
     eventually("actual background mutation appears", lambda: visible("new.txt"), seconds=45)
@@ -603,7 +630,9 @@ def local_properties_refresh():
     eventually("file row", lambda: visible("details.txt"))
     tap(eventually("exact row overflow", lambda: (
         item if (item := resource("menuButton")) and item.get("enabled") == "true" else None)))
-    tap(eventually("file properties action", lambda: visible("Properties")))
+    # The full contextual menu extends beyond a 240x320 screen; use the
+    # physical Down key to expose later choices instead of assuming visible.
+    focus_text_with_keys("Properties", ["KEYCODE_DPAD_DOWN"])
     eventually("file properties title", lambda: visible("Basic"))
     button = eventually("visible Refresh dialog button", lambda: resource("button3"))
     tap(button)
