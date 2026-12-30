@@ -202,6 +202,26 @@ class FlipSoftKeysTest {
         assertEquals("Back", label(a, R.id.dpad_softkey_right))
     }
 
+    @Test fun dialogRejectsMismatchedSoftKeyRelease() {
+        val a = open(AboutActivity::class.java) as AppCompatActivity
+        idle()
+        LabelTestDialog().show(a.supportFragmentManager, "mismatched")
+        idle()
+        val dialog = (a.supportFragmentManager.findFragmentByTag("mismatched") as LabelTestDialog).dialog!!
+        val downTime = SystemClock.uptimeMillis()
+        dialog.dispatchKeyEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_DOWN,
+            KeyEvent.KEYCODE_SOFT_LEFT, 0))
+        dialog.dispatchKeyEvent(KeyEvent(downTime, downTime, KeyEvent.ACTION_UP,
+            KeyEvent.KEYCODE_SOFT_RIGHT, 0))
+        idle()
+        assertTrue("release from another key must not activate or cancel", dialog.isShowing)
+        val next = SystemClock.uptimeMillis()
+        dialog.dispatchKeyEvent(KeyEvent(next, next, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SOFT_RIGHT, 0))
+        dialog.dispatchKeyEvent(KeyEvent(next, next, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SOFT_RIGHT, 0))
+        idle()
+        assertFalse("a complete right softkey press cancels", dialog.isShowing)
+    }
+
     @Test fun leftLabelEmptyWithoutMenu() {
         val a = open(AboutActivity::class.java)
         idle()

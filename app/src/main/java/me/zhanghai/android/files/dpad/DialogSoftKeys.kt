@@ -63,6 +63,10 @@ object DialogSoftKeys : FragmentManager.FragmentLifecycleCallbacks() {
         // opened it.
         data class Press(val code: Int, val device: Int, val time: Long, val focus: android.view.View?)
         var armed: Press? = null
+        dialog.window?.decorView?.viewTreeObserver?.let { tree ->
+            tree.addOnWindowFocusChangeListener { focused -> if (!focused) armed = null }
+            tree.addOnGlobalFocusChangeListener { old, new -> if (old !== new) armed = null }
+        }
         dialog.setOnKeyListener { _, keyCode, event ->
             if (keyCode != KeyEvent.KEYCODE_SOFT_LEFT && keyCode != KeyEvent.KEYCODE_SOFT_RIGHT &&
                 keyCode != KeyEvent.KEYCODE_MENU) {
@@ -79,8 +83,7 @@ object DialogSoftKeys : FragmentManager.FragmentLifecycleCallbacks() {
                     armed = null
                     if (press != null && !event.isCanceled && press.code == keyCode &&
                         press.device == event.deviceId && press.time == event.downTime &&
-                        press.focus === dialog.currentFocus && dialog.isShowing &&
-                        dialog.window?.decorView?.hasWindowFocus() == true) {
+                        press.focus === dialog.currentFocus && dialog.isShowing) {
                         if (keyCode == KeyEvent.KEYCODE_SOFT_RIGHT) {
                             if (fragment.isCancelable) dialog.cancel()
                         } else {
