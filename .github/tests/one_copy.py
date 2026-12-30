@@ -549,17 +549,26 @@ def local_photo_warm_return():
     baseline = scans()
     if baseline < 1:
         raise RuntimeError("No initial scan evidence")
+    verified_native_viewer = False
     def open_native_photo(row):
+        nonlocal verified_native_viewer
         tap(row)
         eventually("photo viewer or Android resolver", lambda:
-            on_top() == "ImageViewerActivity" or visible("Image viewer"))
-        if on_top() != "ImageViewerActivity":
-            focus_text_with_keys("Image viewer", ["KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_UP"], 8)
+            on_top() == "ImageViewerActivity" or visible("Image viewer") or visible("Just once"))
+        selected_explicitly = False
+        if on_top() != "ImageViewerActivity" and visible("Image viewer"):
+            focus_text_with_keys("Image viewer", ["KEYCODE_DPAD_UP"], 8)
+            selected_explicitly = True
             eventually("selected image viewer or one-time confirmation", lambda:
                 on_top() == "ImageViewerActivity" or visible("Just once"))
-            if on_top() != "ImageViewerActivity":
-                focus_text_with_keys("Just once", ["KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT"], 12)
+        if on_top() != "ImageViewerActivity":
+            # Android may preselect the previously verified Files component on later opens.
+            if not (selected_explicitly or verified_native_viewer):
+                raise RuntimeError("Unverified preselected image viewer")
+            eventually("internal viewer confirmation", lambda: visible("Just once"))
+            focus_text_with_keys("Just once", ["KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT"], 12)
         eventually("native photo viewer", lambda: on_top() == "ImageViewerActivity")
+        verified_native_viewer = True
     open_native_photo(first)
     key("KEYCODE_BACK")
     eventually("return to same file list", lambda: on_top() == FILE_LIST)
@@ -634,6 +643,18 @@ def local_properties_refresh():
     # physical Down key to expose later choices instead of assuming visible.
     focus_text_with_keys("Properties", ["KEYCODE_DPAD_DOWN"])
     eventually("file properties title", lambda: visible("Basic"))
+    selector = eventually("native compact tab selector", lambda: resource("tabSelector"))
+    if selector.get("focused") != "true":
+        for _ in range(12):
+            if (resource("tabSelector") or {}).get("focused") == "true":
+                break
+            key("KEYCODE_DPAD_UP")
+    if (resource("tabSelector") or {}).get("focused") != "true":
+        raise RuntimeError("Compact property tab selector is not keypad-focusable")
+    key("KEYCODE_DPAD_RIGHT")
+    eventually("alternate properties tab", lambda: (resource("tabSelector") or {}).get("text") not in (None, "", "Basic"))
+    key("KEYCODE_DPAD_LEFT")
+    eventually("return to Basic via physical Left", lambda: visible("Basic"))
     button = eventually("visible Refresh dialog button", lambda: resource("button3"))
     tap(button)
     eventually("details remain open after refresh", lambda: visible("Basic"))

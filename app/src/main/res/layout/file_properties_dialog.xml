@@ -14,6 +14,7 @@
     android:orientation="vertical">
 
     <FrameLayout
+        android:id="@+id/tabStrip"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
@@ -31,6 +32,20 @@
             app:tabPaddingStart="?dialogPreferredPadding"
             app:tabPaddingEnd="?dialogPreferredPadding" />
     </FrameLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/tabSelector"
+        style="@style/Widget.MaterialFiles.DialogButton"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:minHeight="0dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textAllCaps="false"
+        android:focusable="true"
+        android:visibility="gone" />
 
     <me.zhanghai.android.files.ui.WrapFirstPageContentViewPager
         android:id="@+id/viewPager"
