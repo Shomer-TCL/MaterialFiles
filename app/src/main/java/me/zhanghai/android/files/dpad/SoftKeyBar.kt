@@ -77,6 +77,7 @@ object SoftKeyBar {
         return LinearLayout(activity).apply {
             id = R.id.dpad_softkey_bar
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             setBackgroundColor(ContextCompat.getColor(activity, R.color.shomer_softkey_background))
             val padding = (8 * density).toInt()
             setPadding(padding, 0, padding, 0)

@@ -57,14 +57,15 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:fillViewport="true">
+            android:fillViewport="true"
+            android:layout_margin="4dp">
 
             <me.zhanghai.android.files.ui.ScrollingChildEditText
                 android:id="@+id/textEdit"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:padding="@dimen/screen_edge_margin"
-                android:background="@null"
+                android:background="@drawable/shomer_editor_card"
                 android:gravity="top"
                 android:importantForAutofill="no"
                 android:inputType="textMultiLine"

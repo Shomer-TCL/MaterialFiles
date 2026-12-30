@@ -7,6 +7,7 @@ import hashlib
 import io
 import re
 import subprocess
+import struct
 import sys
 import tempfile
 import tarfile
@@ -662,8 +663,45 @@ def local_properties_refresh():
     eventually("file list restored after closing properties", lambda: visible("details.txt"))
 
 
+def shomer_card_geometry_and_themes():
+    """Exercise actual compact file cards in the two system looks, not a palette-only assertion."""
+    root = DIRECTORY + "/shomer-perf-cards-" + str(time.time_ns())
+    adb("shell", "mkdir", "-p", root)
+    for name in ("alpha.txt", "beta.txt", "gamma.txt"):
+        adb("shell", f"printf fixture > {root}/{name}")
+    try:
+        for night, card in (("no", (241, 247, 253)), ("yes", (22, 27, 34))):
+            adb("shell", "cmd", "uimode", "night", night)
+            open_performance_fixture(root)
+            eventually("all three test files", lambda: visible("gamma.txt"))
+            rows = [n for n in nodes() if n.get("resource-id", "").endswith(":id/itemLayout")]
+            boxes = sorted([list(map(int, re.findall(r"\d+", n["bounds"]))) for n in rows],
+                           key=lambda box: box[1])
+            if len(boxes) < 3 or any(len(box) != 4 for box in boxes):
+                raise RuntimeError(f"Missing compact card rows: {boxes}")
+            if any(box[0] < 4 or box[2] > 236 or box[3] - box[1] < 36 for box in boxes[:3]):
+                raise RuntimeError(f"Cards do not use inset phone geometry: {boxes}")
+            if boxes[1][1] - boxes[0][3] < 3:
+                raise RuntimeError(f"No visible gap between rounded phone cards: {boxes}")
+            shot("shomer-cards-" + night)
+            # Read actual composited pixels from a disposable emulator (raw screencap
+            # includes a 12-byte header, and some Android builds a 16-byte header).
+            raw = subprocess.run(["adb", "-s", SERIAL, "exec-out", "screencap"],
+                                 capture_output=True, check=True, timeout=35).stdout
+            width, height, fmt = struct.unpack_from("<III", raw)
+            if fmt not in (1, 2) or len(raw) - width * height * 4 not in (12, 16):
+                raise RuntimeError("Unexpected emulator screencap format")
+            pixels = raw[len(raw) - width * height * 4:]
+            matching = sum(1 for j in range(0, len(pixels), 4) if pixels[j:j+3] == bytes(card))
+            if matching < 100:
+                raise RuntimeError(f"Expected phone card surface {card}, got {matching} matching pixels")
+    finally:
+        adb("shell", "cmd", "uimode", "night", "no")
+        fresh()
+
+
 CHECKS = (picking_for_another_app, picker_left_open, folder_in_another_apps_task, zip_by_every_name,
-          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection, local_photo_warm_return, local_properties_refresh)
+          unsaved_text_is_kept, second_window, local_search_latest_query, local_selection_copy_checksum, local_directory_responsiveness, local_cross_folder_selection, local_photo_warm_return, local_properties_refresh, shomer_card_geometry_and_themes)
 
 
 def attempt(name, action):

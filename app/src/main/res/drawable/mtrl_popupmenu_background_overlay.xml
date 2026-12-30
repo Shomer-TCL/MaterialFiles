@@ -9,12 +9,12 @@
 
     <item>
         <shape>
-            <solid android:color="?colorSurface" />
+            <solid android:color="@color/shomer_card_surface" />
             <corners
-                android:bottomLeftRadius="4dp"
-                android:bottomRightRadius="4dp"
-                android:topLeftRadius="4dp"
-                android:topRightRadius="4dp" />
+                android:bottomLeftRadius="6dp"
+                android:bottomRightRadius="6dp"
+                android:topLeftRadius="6dp"
+                android:topRightRadius="6dp" />
         </shape>
     </item>
 
@@ -22,10 +22,10 @@
         <shape>
             <solid android:color="@color/mtrl_popupmenu_overlay_color" />
             <corners
-                android:bottomLeftRadius="4dp"
-                android:bottomRightRadius="4dp"
-                android:topLeftRadius="4dp"
-                android:topRightRadius="4dp" />
+                android:bottomLeftRadius="6dp"
+                android:bottomRightRadius="6dp"
+                android:topLeftRadius="6dp"
+                android:topRightRadius="6dp" />
         </shape>
     </item>
 </layer-list>

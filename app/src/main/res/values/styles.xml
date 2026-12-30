@@ -12,7 +12,7 @@
     </style>
 
     <style name="ShapeAppearance.MaterialFiles.MediumComponent" parent="ShapeAppearance.MaterialComponents.MediumComponent">
-        <item name="cornerSize">8dp</item>
+        <item name="cornerSize">6dp</item>
     </style>
 
     <style name="TextAppearance.AppCompat.Widget.ActionBar.Subtitle.Small">

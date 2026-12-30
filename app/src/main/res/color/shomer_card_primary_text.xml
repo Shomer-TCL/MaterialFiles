@@ -1,0 +1,4 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:alpha="0.45" android:color="@color/shomer_card_text" />
+    <item android:color="@color/shomer_card_text" />
+</selector>

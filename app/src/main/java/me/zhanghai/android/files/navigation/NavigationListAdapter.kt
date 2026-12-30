@@ -32,6 +32,8 @@ import me.zhanghai.android.files.databinding.NavigationDividerItemBinding
 import me.zhanghai.android.files.databinding.NavigationItemBinding
 import me.zhanghai.android.files.ui.AutoMirrorDrawable
 import me.zhanghai.android.files.ui.SimpleAdapter
+import me.zhanghai.android.files.ui.CheckableItemBackground
+import me.zhanghai.android.files.util.isSmallScreen
 import me.zhanghai.android.files.util.dpToDimensionPixelSize
 import me.zhanghai.android.files.util.getColorStateListByAttr
 import me.zhanghai.android.files.util.layoutInflater
@@ -192,9 +194,18 @@ class NavigationListAdapter(
                         viewAttributes.itemVerticalPadding
                     )
                     binding.itemLayout.background =
-                        viewAttributes.itemBackground?.constantState?.newDrawable()
+                        if (parent.context.isSmallScreen) CheckableItemBackground.shomerCard(parent.context)
+                        else viewAttributes.itemBackground?.constantState?.newDrawable()
+                    if (parent.context.isSmallScreen) {
+                        binding.itemLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                            val dp = parent.resources.displayMetrics.density
+                            setMargins((4 * dp + .5f).toInt(), (2 * dp + .5f).toInt(),
+                                (4 * dp + .5f).toInt(), (2 * dp + .5f).toInt())
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 26) binding.itemLayout.setDefaultFocusHighlightEnabled(false)
+                    }
                     binding.itemLayout.foregroundCompat =
-                        viewAttributes.itemForeground?.constantState?.newDrawable()
+                        if (parent.context.isSmallScreen) null else viewAttributes.itemForeground?.constantState?.newDrawable()
                     binding.iconImage.updateLayoutParams {
                         width = viewAttributes.itemIconSize
                         height = viewAttributes.itemIconSize

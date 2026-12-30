@@ -63,3 +63,15 @@ licenses are listed in the app (About > Licenses,
 ## License
 
 GNU General Public License v3.0 or later, see [LICENSE](LICENSE).
+
+### Shomer compact card style (0.1.7)
+
+The compact Files surface follows the released Phone 0.1.16 and Contacts 0.1.10
+visual language: inset rounded 6 dp cards, 4 dp outside edges, 2 dp vertical
+spacing, 15 sp medium file names, the same opaque light/dark card and focus
+colors, and a crisp 2 dp focus stroke rather than an animated translucent
+wash. File list and grid, locations sidebar, settings rows, popup menus,
+properties and the editor share the card geometry. The physical softkey
+labels stay on their actual left/right sides even in RTL. File operations,
+selection, permission boundaries, catalog caching and thumbnail policy are
+unchanged. Wide touchscreen file rows keep their original geometry.
